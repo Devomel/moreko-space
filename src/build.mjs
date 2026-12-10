@@ -137,7 +137,7 @@ await writePage('/404.html', t.layout(site, { title: 'Сторінку не зн
 
 // Дані для кошика і для перевірки замовлення на сервері (ціни беруться звідси, а не з браузера)
 await writePage('/products.json', JSON.stringify(
-  products.map(({ id, name, price, images, available }) => ({ id, name, price, image: images[0] || '', available, url: `/product/${id}/` })),
+  products.map(({ id, name, price, images, available }) => ({ id, name, price, image: images[0] ? t.thumbUrl(images[0]) : '', available, url: `/product/${id}/` })),
 ));
 
 // sitemap.xml, robots.txt

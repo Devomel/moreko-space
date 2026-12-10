@@ -43,6 +43,10 @@
   document.querySelectorAll('[data-gallery-thumb]').forEach((btn) =>
     btn.addEventListener('click', () => {
       const main = document.querySelector('[data-gallery-main]');
+      // Фото в <picture>: міняємо і AVIF-джерело, і WebP srcset, інакше браузер лишить старе
+      const source = main.parentElement.querySelector('source[type="image/avif"]');
+      if (source && btn.dataset.avif) source.srcset = btn.dataset.avif;
+      if (btn.dataset.webp) main.srcset = btn.dataset.webp; else main.removeAttribute('srcset');
       main.src = btn.dataset.galleryThumb;
       main.closest('a')?.setAttribute('href', btn.dataset.galleryThumb);
       document.querySelectorAll('[data-gallery-thumb]').forEach((b) => b.removeAttribute('aria-current'));

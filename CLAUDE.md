@@ -11,7 +11,7 @@ Pages Function приймає замовлення й шле їх у Telegram.
 
 ```
 Google Sheets (аркуш Products, CSV через gviz або SHEET_CSV_URL)
-   │  npm run build  (src/build.mjs, без npm-залежностей, Node ≥18, на Cloudflare NODE_VERSION=20)
+   │  npm run build  (src/build.mjs, Node ≥18, на Cloudflare NODE_VERSION=20; єдина залежність sharp)
    ▼
 dist/  статичний HTML + products.json + feed.xml + sitemap.xml
    │  Cloudflare Pages (build: npm run build, output: dist)
@@ -28,8 +28,8 @@ moreko.space ── POST /api/order ──► functions/api/order.js ──► T
 | `src/build.mjs` | Точка входу. Читає `content/site.json`, тягне товари, копіює `static/`, скачує фото, пише всі сторінки, `products.json`, `sitemap.xml`, `robots.txt`, `feed.xml`. Виводить попередження (TODO в реквізитах, товари без ціни чи фото). `STRICT=1` робить попередження помилкою. |
 | `src/products.mjs` | Завантаження CSV (`SHEET_ID`+`SHEET_NAME` → gviz URL, або `SHEET_CSV_URL`, або `--sample` → `data/sample-products.csv`). Аліаси колонок (укр/англ), парсинг ціни ("1 299,50"), `slugify` з транслітерацією, нормалізація посилань Google Drive. Сортування: спершу товари в наявності, потім за `sort`. |
 | `src/csv.mjs` | Власний RFC 4180 парсер (лапки, переноси в полях). |
-| `src/images.mjs` | Скачує фото в `dist/img/p/<id>-<n>.<ext>`, кеш у `.cache/img` (sha1 від URL). Якщо скачати не вдалось, лишає зовнішній URL і додає попередження. Локальні шляхи `/…` не чіпає. |
-| `src/templates.mjs` | Уся розмітка: `layout` (head, шапка, підвал), `homePage`, `categoryPage`, `productPage`, `productCard`, `cartPage`, `thankYouPage`, `notFoundPage`, JSON-LD (`productJsonLd`, `breadcrumbJsonLd`, `organizationJsonLd`). Хелпери `esc`, `formatPrice`, `categoryUrl`, `descriptionToHtml`. |
+| `src/images.mjs` | Скачує фото (кеш оригіналів у `.cache/img`, sha1 від URL) і через `sharp` стискає паралельно в AVIF і WebP шириною 200/400/700/1040 + JPEG 1040 (для og:image, фіду, «відкрити повністю»). Файли `dist/img/p/<id>-<n>-<hash8>-<w>.<ext>`, готові варіанти кешуються в `.cache/img/v`. `p.images` після цього містить URL JPEG; варіанти дає `imageVariants(url)`. Без `sharp` копіює оригінал з попередженням. Якщо скачати не вдалось, лишає зовнішній URL. Локальні шляхи `/…` і `--sample` не чіпає. |
+| `src/templates.mjs` | Уся розмітка: `layout` (head, шапка, підвал), `homePage`, `categoryPage`, `productPage`, `productCard`, `cartPage`, `thankYouPage`, `notFoundPage`, JSON-LD (`productJsonLd`, `breadcrumbJsonLd`, `organizationJsonLd`). Хелпери `esc`, `formatPrice`, `categoryUrl`, `descriptionToHtml`, `picture()` (`<picture>` з AVIF/WebP `srcset` і `sizes`; усі фото товарів виводь тільки через нього), `thumbUrl()` (WebP 200 для кошика). |
 | `src/serve.mjs` | Локальний статичний сервер для `dist/` на :8788 (без `/api/order`). |
 | `content/site.json` | Бренд, тексти головної (`home`), реквізити продавця (`seller`), доставка, оплата, повернення, меню. Поля з `TODO` ще не заповнені власником. |
 | `content/pages/*.html` | Інфо-сторінки: about, contacts, delivery-payment, returns, offer, privacy. Перші рядки `<!-- title: … -->` і `<!-- description: … -->`. Змінні `{{seller.phone}}`, `{{list:delivery.methods}}`, а також спеціальні `{{baseUrl}}`, `{{phoneHref}}`, `{{offerDate}}`, `{{freeDeliveryText}}`, `{{socialLinks}}`. Кожен новий `.html` автоматично стає сторінкою `/<ім'я>/`. |
@@ -55,8 +55,8 @@ moreko.space ── POST /api/order ──► functions/api/order.js ──► T
 
 ## Правила та домовленості
 
-- **Без npm-залежностей.** Збірка повинна працювати на чистому Node. Не додавай фреймворки й бандлери без прохання власника.
-- **Товари не беремо з moreko.space.** Їх завантажить власник у таблицю. Звідти взяті лише стиль і тексти (банер, переваги, слоган, назви категорій).
+- **Мінімум npm-залежностей.** Єдиний виняток: `sharp` для стискання фото (власник попросив максимальну оптимізацію). Не додавай фреймворки й бандлери без прохання власника.
+- **Товари не беремо з moreko.space** (там Horoshop за JS-перевіркою). Товари в таблиці взяті з посадкових сторінок moreko.shop (див. «Стан»), з moreko.space лише стиль і тексти.
 - **Вимоги мерчанта (LiqPay, WayForPay, Mono тощо) не ламати:** на кожній сторінці підвал з реквізитами ФОП, телефоном, email, посиланнями на оферту, політику, доставку й повернення, логотипами Visa/MC. Чекбокс згоди з офертою в обох формах замовлення. Ціни в грн.
 - Увесь вивід з таблиці проходить через `esc()`. JSON-LD екранується `<` → `<`.
 - Нові тексти для власника пиши в `content/site.json` або `content/pages/`, а не хардкодом у шаблонах (виняток: службові підписи UI).
@@ -87,17 +87,22 @@ npx wrangler pages dev dist          # разом з /api/order; у .dev.vars TE
 - Google Drive: посилання `file/d/<ID>/view` перетворюється на `uc?export=download&id=<ID>`. Дуже великі файли Drive віддає сторінкою підтвердження. Якщо фото не скачалось, дивись попередження збірки.
 - Cloudflare Pages Functions підхоплюються з `functions/` у корені репозиторію (не з `dist/`).
 - `/products.json` кешується 60 с (`_headers`). Після публікації ціни в перевірці замовлення оновлюються майже одразу.
-- Версія CSS/JS у посиланнях: `?v=<buildId>`, тому кеш `immutable` безпечний.
+- Версія CSS/JS у посиланнях: `?v=<buildId>`, тому кеш `immutable` безпечний. Фото в `/img/p/` мають хеш вмісту в назві й теж `immutable` (у `_headers` `! Cache-Control` скидає загальне правило `/img/*`).
+- Холодна збірка з фото ~20–60 с (кодування AVIF). Ширини/якість у константах `WIDTHS`, `AVIF`, `WEBP` в `src/images.mjs`.
 - У хмарних сесіях Claude Code мережа може блокувати moreko.space і docs.google.com. Тоді збирай з `--sample`.
 
 ## Стан і що ще не зроблено
 
 Готово: генератор, усі сторінки для мерчанта, кошик і оформлення, «Покупка в один клік», Telegram, фід Merchant, sitemap, JSON-LD (Product, BreadcrumbList, OnlineStore), UX-аудит (мобільний кошик, доступність, повідомлення, кнопки −/+, знижка, економія, закріплена панель «Купити», схожі товари, прогрес безкоштовної доставки).
 
+Розгорнуто (2026-12-10): Cloudflare Pages, проєкт `moreko-space` (https://moreko-space.pages.dev), підключений до GitHub, production-гілка `ccr-ba6156f3-9p7xi5`, змінні `SHEET_ID`, `SHEET_NAME`, `NODE_VERSION` задані. Таблиця «moreko.space — товари (CMS)» відкрита за посиланням на читання. Deploy Hook «google-sheet» створено; його URL не комітити.
+
+Джерело товарів: сторінки `https://www.moreko.shop/?page_id=NNN`, на які ведуть групи оголошень `page_id=NNN` у Meta-акаунті Moreko (класи Elementor `kraft-title`, `kraft-desc`, `kraft-price-sale`, `kraft-price-old`, `kraft-hero-img`, `kraft-kit-list`).
+
 Чекає на власника:
 - заповнити `TODO` у `content/site.json` (ФОП, РНОКПП, адреси, IBAN, банк, телефон, email, Instagram); телефон `+380 00 555 12 34` демонстраційний;
 - фото банера: `static/img/hero.jpg` + `"home.image": "/img/hero.jpg"`;
 - офіційні логотипи Visa/Mastercard;
-- Cloudflare Pages: змінні `SHEET_ID`, `TELEGRAM_*`, домен, Deploy Hook; Apps Script у таблиці.
+- Cloudflare Pages: секрети `TELEGRAM_*`, домен; Apps Script у таблиці (вставити `apps-script/publish.gs` з URL Deploy Hook).
 
 Можливі наступні кроки (лише на прохання власника): онлайн-оплата через API еквайра в `functions/api/order.js` (створити рахунок і переадресувати), пошук і фільтри (коли товарів >30–40), відгуки, аналітика (GA4 / Meta Pixel з подіями `AddToCart`, `Purchase`), багатомовність (на moreko.space були Укр/Рус).

@@ -1,4 +1,5 @@
 import { slugify } from './products.mjs';
+import { imageVariants } from './images.mjs';
 
 export const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -20,6 +21,19 @@ export function descriptionToHtml(text) {
     })
     .join('\n');
 }
+
+// Адаптивне фото: <picture> з AVIF і WebP кількох розмірів (див. src/images.mjs).
+// Без стиснутих варіантів (тестові SVG, зовнішні посилання) виходить звичайний <img>.
+const srcset = (list) => list.map(([u, w]) => `${esc(u)} ${w}w`).join(', ');
+export function picture(src, { alt = '', sizes = '100vw', w, h, attrs = '', imgAttrs = '' } = {}) {
+  const v = imageVariants(src);
+  if (!v) return `<img src="${esc(src)}" alt="${esc(alt)}"${w ? ` width="${w}" height="${h}"` : ''} ${imgAttrs}>`;
+  const fallback = v.webp.find(([, ww]) => ww >= 400) || v.webp[v.webp.length - 1];
+  return `<picture ${attrs}><source type="image/avif" srcset="${srcset(v.avif)}" sizes="${sizes}"><img src="${esc(fallback[0])}" srcset="${srcset(v.webp)}" sizes="${sizes}" alt="${esc(alt)}" width="${w || v.w}" height="${h || v.h}" decoding="async" ${imgAttrs}></picture>`;
+}
+
+// Мініатюра для кошика (products.json)
+export const thumbUrl = (src) => imageVariants(src)?.thumb || src;
 
 const absUrl = (site, p) => (/^https?:/.test(p) ? p : site.baseUrl.replace(/\/$/, '') + p);
 
@@ -124,7 +138,7 @@ export function productCard(p, site, eager = false) {
   const d = discount(p);
   return `<article class="card${p.available ? '' : ' is-out'}">
   <a href="/product/${p.id}/" class="card-img">${
-    img ? `<img src="${esc(img)}" alt="${esc(p.name)}" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} width="600" height="600">` : '<span class="no-img"></span>'
+    img ? picture(img, { alt: p.name, w: 600, h: 600, sizes: '(max-width: 640px) 50vw, (max-width: 960px) 33vw, 290px', imgAttrs: eager ? 'fetchpriority="high"' : 'loading="lazy"' }) : '<span class="no-img"></span>'
   }${p.badge ? `<span class="card-badge">${esc(p.badge)}</span>` : ''}${d ? `<span class="card-discount">−${d}%</span>` : ''}</a>
   <div class="card-body">
     <h3 class="card-title"><a href="/product/${p.id}/" title="${esc(p.name)}">${esc(p.name)}</a></h3>
@@ -158,7 +172,7 @@ export function homePage(site, products) {
     <h1 class="hero-title">${esc(h.title)}</h1>
     <a class="btn-outline" href="#catalog">${esc(h.button)}</a>
   </div>
-  <div class="hero-img">${h.image ? `<img src="${esc(h.image)}" alt="" width="800" height="600" fetchpriority="high">` : ''}</div>
+  <div class="hero-img">${h.image ? picture(h.image, { w: 800, h: 600, sizes: '(max-width: 760px) 100vw, 640px', imgAttrs: 'fetchpriority="high"' }) : ''}</div>
 </section>
 
 <ol class="benefits">
@@ -170,7 +184,7 @@ ${h.benefits.map((b, i) => `  <li><span class="benefit-num">${i + 1}</span><span
 ${hits.length ? `<section class="section"><h2 class="section-title">Хіти</h2>${grid(hits, site)}</section>` : ''}
 
 ${cats.length ? `<section class="section"><h2 class="section-title">Популярні категорії</h2>
-<div class="cats">${cats.map((c) => `<a class="cat" href="${c.url}">${c.image ? `<img src="${esc(c.image)}" alt="" loading="lazy" width="300" height="300">` : '<span class="no-img"></span>'}<span>${esc(c.name)}</span></a>`).join('')}</div>
+<div class="cats">${cats.map((c) => `<a class="cat" href="${c.url}">${c.image ? picture(c.image, { w: 300, h: 300, sizes: '200px', imgAttrs: 'loading="lazy"' }) : '<span class="no-img"></span>'}<span>${esc(c.name)}</span></a>`).join('')}</div>
 </section>` : ''}
 
 <section class="section" id="catalog">
@@ -189,11 +203,15 @@ export function productPage(site, p, related = []) {
   const d = discount(p);
   const gallery = p.images.length
     ? `<div class="gallery">
-  <a href="${esc(p.images[0])}" target="_blank" rel="noopener" class="gallery-zoom" aria-label="Відкрити фото в повному розмірі"><img class="gallery-main" src="${esc(p.images[0])}" alt="${esc(p.name)}" width="900" height="900" fetchpriority="high" data-gallery-main>${d ? `<span class="card-discount">−${d}%</span>` : ''}</a>
+  <a href="${esc(p.images[0])}" target="_blank" rel="noopener" class="gallery-zoom" aria-label="Відкрити фото в повному розмірі">${picture(p.images[0], { alt: p.name, w: 900, h: 900, sizes: '(max-width: 860px) 100vw, 620px', imgAttrs: 'class="gallery-main" fetchpriority="high" data-gallery-main' })}${d ? `<span class="card-discount">−${d}%</span>` : ''}</a>
   ${
     p.images.length > 1
       ? `<div class="gallery-thumbs">${p.images
-          .map((src, i) => `<button type="button" data-gallery-thumb="${esc(src)}"${i === 0 ? ' aria-current="true"' : ''}><img src="${esc(src)}" alt="${esc(p.name)}, фото ${i + 1}" loading="lazy" width="120" height="120"></button>`)
+          .map((src, i) => {
+            const v = imageVariants(src);
+            const data = v ? ` data-avif="${srcset(v.avif)}" data-webp="${srcset(v.webp)}"` : '';
+            return `<button type="button" data-gallery-thumb="${esc(src)}"${data}${i === 0 ? ' aria-current="true"' : ''}>${picture(src, { alt: `${p.name}, фото ${i + 1}`, w: 120, h: 120, sizes: '72px', imgAttrs: 'loading="lazy"' })}</button>`;
+          })
           .join('')}</div>`
       : ''
   }
