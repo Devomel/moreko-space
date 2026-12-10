@@ -52,6 +52,12 @@ await writePage('/', t.layout(site, {
   ogImage: products[0]?.images[0],
 }));
 
+// Схожі товари: спершу з тієї ж категорії, потім інші, лише в наявності
+const relatedFor = (p) =>
+  [...products.filter((x) => x.category === p.category), ...products.filter((x) => x.category !== p.category)]
+    .filter((x) => x.id !== p.id && x.available)
+    .slice(0, 4);
+
 // Сторінки товарів
 for (const p of products) {
   const plain = p.description.replace(/\s+/g, ' ').trim();
@@ -59,8 +65,11 @@ for (const p of products) {
     title: p.name,
     description: plain.length > 160 ? plain.slice(0, 157) + '…' : plain || `${p.name}: ${t.formatPrice(p.price, site)}`,
     path: `/product/${p.id}/`,
-    body: t.productPage(site, p),
-    jsonLd: [t.productJsonLd(site, p)],
+    body: t.productPage(site, p, relatedFor(p)),
+    jsonLd: [
+      t.productJsonLd(site, p),
+      t.breadcrumbJsonLd(site, [['Головна', '/'], ...(p.category ? [[p.category, t.categoryUrl(p.category)]] : []), [p.name, `/product/${p.id}/`]]),
+    ],
     ogImage: p.images[0],
     ogType: 'product',
   }));
@@ -74,6 +83,7 @@ for (const c of categories) {
     description: `${c.name}: купити в інтернет-магазині ${site.brand.name}. Доставка по Україні.`,
     path: c.url,
     body: t.categoryPage(site, c.name, products.filter((p) => p.category === c.name)),
+    jsonLd: [t.breadcrumbJsonLd(site, [['Головна', '/'], [c.name, c.url]])],
     ogImage: c.image,
   }));
 }

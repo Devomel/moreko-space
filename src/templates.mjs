@@ -78,16 +78,18 @@ ${ogImage ? `<meta property="og:image" content="${esc(absUrl(site, ogImage))}">`
 <link rel="stylesheet" href="/styles.css?v=${site._buildId}">
 ${jsonLd.map((j) => `<script type="application/ld+json">${JSON.stringify(j).replace(/</g, '\\u003c')}</script>`).join('\n')}
 </head>
-<body>
+<body data-free-from="${esc(site.delivery.freeFrom || 0)}">
+<a class="skip-link" href="#main">Перейти до вмісту</a>
 <header class="site-header">
   <div class="container header-inner">
     <button class="nav-toggle" aria-label="Меню" aria-expanded="false" aria-controls="site-nav">${ICONS.menu}</button>
     <a class="logo" href="/" aria-label="${esc(site.brand.name)}: на головну">${logo(site)}</a>
     <nav id="site-nav" class="site-nav">${nav}</nav>
+    <a class="header-phone" href="tel:${esc(site._phoneHref)}">${esc(s.phone)}</a>
     <a class="cart-link" href="/cart/" aria-label="Кошик">${ICONS.bag}<span class="cart-count" data-cart-count hidden>0</span></a>
   </div>
 </header>
-<main class="container main">
+<main class="container main" id="main" tabindex="-1">
 ${body}
 </main>
 <footer class="site-footer">
@@ -108,6 +110,8 @@ ${body}
 `;
 }
 
+const discount = (p) => (p.oldPrice && p.oldPrice > p.price ? Math.round((1 - p.price / p.oldPrice) * 100) : 0);
+
 function priceHtml(p, site) {
   const sale = p.oldPrice && p.oldPrice > p.price;
   return `<span class="price${sale ? ' is-sale' : ''}">${formatPrice(p.price, site)}</span>${
@@ -115,25 +119,26 @@ function priceHtml(p, site) {
   }`;
 }
 
-export function productCard(p, site) {
+export function productCard(p, site, eager = false) {
   const img = p.images[0];
+  const d = discount(p);
   return `<article class="card${p.available ? '' : ' is-out'}">
   <a href="/product/${p.id}/" class="card-img">${
-    img ? `<img src="${esc(img)}" alt="${esc(p.name)}" loading="lazy" width="600" height="600">` : '<span class="no-img"></span>'
-  }${p.badge ? `<span class="card-badge">${esc(p.badge)}</span>` : ''}</a>
+    img ? `<img src="${esc(img)}" alt="${esc(p.name)}" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} width="600" height="600">` : '<span class="no-img"></span>'
+  }${p.badge ? `<span class="card-badge">${esc(p.badge)}</span>` : ''}${d ? `<span class="card-discount">−${d}%</span>` : ''}</a>
   <div class="card-body">
-    <h3 class="card-title"><a href="/product/${p.id}/">${esc(p.name)}</a></h3>
+    <h3 class="card-title"><a href="/product/${p.id}/" title="${esc(p.name)}">${esc(p.name)}</a></h3>
     <div class="card-price">${priceHtml(p, site)}</div>
     ${
       p.available
-        ? `<button class="card-buy" data-add-to-cart="${esc(p.id)}">Купити</button>`
+        ? `<button class="card-buy" data-add-to-cart="${esc(p.id)}">У кошик</button>`
         : '<span class="card-out">Немає в наявності</span>'
     }
   </div>
 </article>`;
 }
 
-const grid = (list, site) => `<div class="grid">${list.map((p) => productCard(p, site)).join('\n')}</div>`;
+const grid = (list, site, eagerCount = 0) => `<div class="grid">${list.map((p, i) => productCard(p, site, i < eagerCount)).join('\n')}</div>`;
 
 export function categoryList(products) {
   const map = new Map();
@@ -143,16 +148,17 @@ export function categoryList(products) {
 
 export function homePage(site, products) {
   const h = site.home;
-  const hits = products.filter((p) => p.badge && p.available).slice(0, 8);
+  // «Хіти» дублюють каталог, коли товарів мало, тому показуємо їх лише від 9 товарів
+  const hits = products.length > 8 ? products.filter((p) => p.badge && p.available).slice(0, 8) : [];
   const cats = categoryList(products);
 
-  return `<section class="hero">
+  return `<section class="hero${h.image ? '' : ' hero--noimg'}">
   <div class="hero-text">
     <p class="hero-kicker">${esc(h.kicker)}</p>
     <h1 class="hero-title">${esc(h.title)}</h1>
     <a class="btn-outline" href="#catalog">${esc(h.button)}</a>
   </div>
-  <div class="hero-img">${h.image ? `<img src="${esc(h.image)}" alt="" width="800" height="600">` : ''}</div>
+  <div class="hero-img">${h.image ? `<img src="${esc(h.image)}" alt="" width="800" height="600" fetchpriority="high">` : ''}</div>
 </section>
 
 <ol class="benefits">
@@ -175,14 +181,15 @@ ${products.length ? grid(products, site) : '<p class="empty">Товари ско
 
 export function categoryPage(site, name, products) {
   return `<nav class="breadcrumbs" aria-label="Навігація"><a href="/">Головна</a> / <span>${esc(name)}</span></nav>
-<h1 class="page-title">${esc(name)}</h1>
-${grid(products, site)}`;
+<h1 class="page-title">${esc(name)} <span class="count">${products.length}</span></h1>
+${grid(products, site, 4)}`;
 }
 
-export function productPage(site, p) {
+export function productPage(site, p, related = []) {
+  const d = discount(p);
   const gallery = p.images.length
     ? `<div class="gallery">
-  <img class="gallery-main" src="${esc(p.images[0])}" alt="${esc(p.name)}" width="900" height="900" data-gallery-main>
+  <a href="${esc(p.images[0])}" target="_blank" rel="noopener" class="gallery-zoom" aria-label="Відкрити фото в повному розмірі"><img class="gallery-main" src="${esc(p.images[0])}" alt="${esc(p.name)}" width="900" height="900" fetchpriority="high" data-gallery-main>${d ? `<span class="card-discount">−${d}%</span>` : ''}</a>
   ${
     p.images.length > 1
       ? `<div class="gallery-thumbs">${p.images
@@ -204,23 +211,32 @@ export function productPage(site, p) {
     ${p.badge ? `<span class="product-badge">${esc(p.badge)}</span>` : ''}
     <h1>${esc(p.name)}</h1>
     <div class="product-price">${priceHtml(p, site)}</div>
+    ${d ? `<p class="savings">Економія ${formatPrice(p.oldPrice - p.price, site)}</p>` : ''}
     <p class="stock ${p.available ? 'in' : 'out'}">${p.available ? 'В наявності' : 'Немає в наявності'}</p>
     ${
       p.available
         ? `<div class="buy-row">
-      <label class="qty"><span class="sr-only">Кількість</span><input type="number" min="1" max="99" value="1" data-qty-for="${esc(p.id)}"></label>
-      <button class="btn" data-add-to-cart="${esc(p.id)}" data-go-cart>Купити</button>
-      <button class="btn-outline" type="button" data-quick-open>Купити в один клік</button>
+      <div class="stepper">
+        <button type="button" data-step="-1" aria-label="Менше">−</button>
+        <input type="number" inputmode="numeric" min="1" max="99" value="1" data-qty-for="${esc(p.id)}" aria-label="Кількість">
+        <button type="button" data-step="1" aria-label="Більше">+</button>
+      </div>
+      <button class="btn btn-buy" data-add-to-cart="${esc(p.id)}" data-go-cart>Купити</button>
+      <button class="btn-outline" type="button" data-quick-open aria-expanded="false">Купити в один клік</button>
     </div>
     <form class="quick-order" data-quick-order="${esc(p.id)}" hidden novalidate>
       <p>Залиште ім'я та телефон, і ми передзвонимо, щоб оформити замовлення.</p>
-      <input name="name" placeholder="Ім'я" required autocomplete="name" maxlength="100">
-      <input name="phone" type="tel" placeholder="+380" required autocomplete="tel" maxlength="20">
+      <label>Ім'я<input name="name" required autocomplete="name" maxlength="100"></label>
+      <label>Телефон<input name="phone" type="tel" inputmode="tel" placeholder="+380 XX XXX XX XX" required autocomplete="tel" maxlength="20"></label>
       <input name="website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
       <label class="agree"><input type="checkbox" name="agree" required> <span>Погоджуюсь з <a href="/offer/" target="_blank">офертою</a> та <a href="/privacy/" target="_blank">політикою конфіденційності</a></span></label>
       <p class="form-error" data-form-error hidden></p>
       <button class="btn" type="submit">Замовити</button>
-    </form>`
+    </form>
+    <div class="sticky-buy" aria-hidden="true">
+      <span class="sticky-price">${formatPrice(p.price, site)}</span>
+      <button class="btn" data-add-to-cart="${esc(p.id)}" data-go-cart tabindex="-1">Купити</button>
+    </div>`
         : ''
     }
     <div class="product-desc">${descriptionToHtml(p.description)}</div>
@@ -228,9 +244,11 @@ export function productPage(site, p) {
       <li><a href="/delivery-payment/">Доставка</a>: відправка за ${esc(site.delivery.processingTime)}, по всій Україні.</li>
       <li><a href="/delivery-payment/">Оплата</a>: при отриманні, карткою Visa / Mastercard або на рахунок.</li>
       <li><a href="/returns/">Обмін та повернення</a>: протягом ${esc(site.returns.days)} днів.</li>
+      <li>Питання? <a href="tel:${esc(site._phoneHref)}">${esc(site.seller.phone)}</a></li>
     </ul>
   </div>
-</div>`;
+</div>
+${related.length ? `<section class="section"><h2 class="section-title">Вам також може сподобатися</h2>${grid(related, site)}</section>` : ''}`;
 }
 
 export function productJsonLd(site, p) {
@@ -273,6 +291,14 @@ export function productJsonLd(site, p) {
   };
 }
 
+export function breadcrumbJsonLd(site, items) {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: items.map(([name, url], i) => ({ '@type': 'ListItem', position: i + 1, name, item: absUrl(site, url) })),
+  };
+}
+
 export function organizationJsonLd(site) {
   const s = site.seller;
   return {
@@ -292,19 +318,25 @@ export function organizationJsonLd(site) {
 export function cartPage(site) {
   return `<h1 class="page-title">Кошик</h1>
 <div data-cart-root>
-  <p class="empty" data-cart-empty hidden>Кошик порожній. <a href="/">Перейти до каталогу</a></p>
+  <div class="empty-cart" data-cart-empty hidden>
+    <p>Ваш кошик порожній.</p>
+    <a class="btn" href="/#catalog">Перейти до каталогу</a>
+  </div>
   <div data-cart-filled hidden>
-    <table class="cart-table">
-      <thead><tr><th>Товар</th><th>Ціна</th><th>Кількість</th><th>Сума</th><th></th></tr></thead>
-      <tbody data-cart-items></tbody>
-    </table>
-    <p class="cart-total">Разом: <strong data-cart-total></strong></p>
+    <ul class="cart-list" data-cart-items></ul>
+    <div class="cart-summary">
+      <a href="/#catalog" class="continue">← Продовжити покупки</a>
+      <div>
+        <p class="cart-total">Разом: <strong data-cart-total></strong></p>
+        ${site.delivery.freeFrom ? '<p class="free-shipping" data-free-shipping></p>' : ''}
+      </div>
+    </div>
 
     <form class="checkout" data-checkout novalidate>
       <h2>Оформлення замовлення</h2>
       <div class="form-grid">
         <label>Ім'я та прізвище*<input name="name" required autocomplete="name" maxlength="100"></label>
-        <label>Телефон*<input name="phone" type="tel" required autocomplete="tel" placeholder="+380" maxlength="20"></label>
+        <label>Телефон*<input name="phone" type="tel" inputmode="tel" required autocomplete="tel" placeholder="+380 XX XXX XX XX" maxlength="20"></label>
         <label>Email<input name="email" type="email" autocomplete="email" maxlength="100"></label>
         <label>Місто*<input name="city" required autocomplete="address-level2" maxlength="100"></label>
         <label>Спосіб доставки*
@@ -319,8 +351,9 @@ export function cartPage(site) {
       </div>
       <label class="agree"><input type="checkbox" name="agree" required> <span>Я ознайомився(-лась) і погоджуюсь з <a href="/offer/" target="_blank">умовами публічної оферти</a> та <a href="/privacy/" target="_blank">політикою конфіденційності</a>.</span></label>
       <p class="form-error" data-form-error hidden></p>
-      <button class="btn" type="submit">Підтвердити замовлення</button>
+      <button class="btn btn-wide" type="submit">Замовити на <span data-cart-total></span></button>
       <p class="muted small">Після оформлення ми зв'яжемося з вами для підтвердження. Оплату карткою можна здійснити за посиланням, яке ми надішлемо після підтвердження наявності.</p>
+      <p class="checkout-help">Потрібна допомога з замовленням? <a href="tel:${esc(site._phoneHref)}">${esc(site.seller.phone)}</a></p>
     </form>
   </div>
 </div>`;

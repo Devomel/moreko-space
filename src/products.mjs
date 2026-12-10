@@ -118,6 +118,7 @@ export async function loadProducts({ sample, root }) {
     });
   });
 
-  products.sort((a, b) => a.sort - b.sort);
+  // Товари, яких немає в наявності, завжди в кінці списку
+  products.sort((a, b) => (b.available - a.available) || a.sort - b.sort);
   return { products, warnings };
 }
