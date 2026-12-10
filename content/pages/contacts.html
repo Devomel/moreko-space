@@ -1,0 +1,22 @@
+<!-- title: Контакти -->
+<!-- description: Контакти та реквізити інтернет-магазину {{brand.name}}. -->
+<h1>Контакти</h1>
+<div class="info-grid">
+  <div class="info-card">
+    <h2>Зв'язатися з нами</h2>
+    <p>Телефон: <a href="tel:{{phoneHref}}">{{seller.phone}}</a></p>
+    <p>Email: <a href="mailto:{{seller.email}}">{{seller.email}}</a></p>
+    <p>Графік роботи: {{seller.workingHours}}</p>
+    {{socialLinks}}
+  </div>
+  <div class="info-card">
+    <h2>Реквізити продавця</h2>
+    <p>{{seller.legalName}}</p>
+    <p>РНОКПП / ЄДРПОУ: {{seller.taxId}}</p>
+    <p>Юридична адреса: {{seller.legalAddress}}</p>
+    <p>Фактична адреса: {{seller.actualAddress}}</p>
+    <p>IBAN: {{seller.iban}}</p>
+    <p>Банк: {{seller.bank}}</p>
+  </div>
+</div>
+<p>Звернення щодо якості товару, обміну та повернення приймаються за телефоном або електронною поштою. Відповідаємо протягом одного робочого дня.</p>

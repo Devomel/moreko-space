@@ -1,0 +1,12 @@
+{
+  "name": "moreko-space",
+  "private": true,
+  "type": "module",
+  "description": "Static shop generator: Google Sheets -> static HTML -> Cloudflare Pages",
+  "scripts": {
+    "build": "node src/build.mjs",
+    "build:sample": "node src/build.mjs --sample",
+    "dev": "node src/build.mjs --sample && node src/serve.mjs"
+  },
+  "engines": { "node": ">=18" }
+}
