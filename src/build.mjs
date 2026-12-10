@@ -1,7 +1,7 @@
 import { readFile, writeFile, mkdir, rm, cp, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadProducts } from './products.mjs';
+import { loadProducts, slugify } from './products.mjs';
 import { localizeImages } from './images.mjs';
 import * as t from './templates.mjs';
 
@@ -34,7 +34,19 @@ await mkdir(DIST, { recursive: true });
 await cp(path.join(rootDir, 'static'), DIST, { recursive: true });
 if (sample) await cp(path.join(rootDir, 'data', 'sample-img'), path.join(DIST, 'img', 'sample'), { recursive: true });
 
-warnings.push(...(await localizeImages(products, { distDir: DIST, cacheDir: path.join(rootDir, '.cache', 'img'), staticDir: path.join(rootDir, 'static'), sample })));
+const imgOpts = { distDir: DIST, cacheDir: path.join(rootDir, '.cache', 'img'), staticDir: path.join(rootDir, 'static'), sample };
+warnings.push(...(await localizeImages(products, imgOpts)));
+
+// Фото сайту (банер, «Про нас», категорії) стискаються тим самим конвеєром
+const siteImages = [
+  ['home', site.home, 'image'],
+  ['about', site.home.about, 'image'],
+  ...Object.entries(site.categories || {}).map(([name, c]) => [`cat-${name}`, c, 'image']),
+].filter(([, obj, key]) => obj && obj[key]);
+const assets = siteImages.map(([id, obj, key]) => ({ id: `site-${slugify(id)}`, name: id, images: [obj[key]] }));
+warnings.push(...(await localizeImages(assets, { ...imgOpts, sample: false })));
+siteImages.forEach(([, obj, key], i) => { obj[key] = assets[i].images[0]; });
+site._categories = t.categoryList(products, site);
 
 async function writePage(urlPath, html) {
   const file = urlPath.endsWith('/') ? path.join(DIST, urlPath, 'index.html') : path.join(DIST, urlPath);
@@ -76,7 +88,7 @@ for (const p of products) {
 }
 
 // Сторінки категорій
-const categories = t.categoryList(products);
+const categories = site._categories;
 for (const c of categories) {
   await writePage(c.url, t.layout(site, {
     title: c.name,
@@ -126,9 +138,19 @@ for (const file of (await readdir(new URL('content/pages/', ROOT))).filter((f) =
     title: fill(meta.title || slug),
     description: fill(meta.description || ''),
     path: urlPath,
-    body: `<article class="info-page">${fill(src)}</article>`,
+    body: t.infoPage(fill(src)),
   }));
 }
+
+// Каталог усіх товарів (тут же працює пошук ?q=)
+await writePage('/catalog/', t.layout(site, {
+  title: 'Каталог товарів',
+  description: `Каталог ${site.brand.name}: ${categories.map((c) => c.name.toLowerCase()).join(', ')}. Доставка по Україні, оплата при отриманні.`,
+  path: '/catalog/',
+  body: t.catalogPage(site, products),
+  jsonLd: [t.breadcrumbJsonLd(site, [['Головна', '/'], ['Каталог', '/catalog/']])],
+  ogImage: products[0]?.images[0],
+}));
 
 // Кошик, подяка, 404
 await writePage('/cart/', t.layout(site, { title: 'Кошик', path: '/cart/', body: t.cartPage(site), noindex: true }));
@@ -141,7 +163,7 @@ await writePage('/products.json', JSON.stringify(
 ));
 
 // sitemap.xml, robots.txt
-const urls = ['/', ...categories.map((c) => c.url), ...products.map((p) => `/product/${p.id}/`), ...infoPages];
+const urls = ['/', '/catalog/', ...categories.map((c) => c.url), ...products.map((p) => `/product/${p.id}/`), ...infoPages];
 await writePage('/sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${urls.map((u) => `  <url><loc>${t.esc(site.baseUrl + u)}</loc></url>`).join('\n')}

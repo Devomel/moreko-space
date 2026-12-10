@@ -31,13 +31,106 @@
     toastTimer = setTimeout(() => el.classList.remove('show'), 4000);
   }
 
-  // Мобільне меню: закривається по Esc і кліку поза ним
+  // Мобільне меню (виїжджає зліва): закривається хрестиком, по Esc і кліку на затемнення
   const toggle = document.querySelector('.nav-toggle');
-  const nav = document.getElementById('site-nav');
-  const setMenu = (open) => { nav.classList.toggle('open', open); toggle.setAttribute('aria-expanded', open); };
-  toggle?.addEventListener('click', (e) => { e.stopPropagation(); setMenu(!nav.classList.contains('open')); });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && nav?.classList.contains('open')) { setMenu(false); toggle.focus(); } });
-  document.addEventListener('click', (e) => { if (nav?.classList.contains('open') && !nav.contains(e.target)) setMenu(false); });
+  const drawer = document.getElementById('site-nav');
+  const setMenu = (open) => {
+    if (!drawer) return;
+    drawer.hidden = !open;
+    toggle?.setAttribute('aria-expanded', open);
+    document.body.style.overflow = open ? 'hidden' : '';
+    if (open) drawer.querySelector('[data-drawer-close]')?.focus(); else toggle?.focus();
+  };
+  toggle?.addEventListener('click', () => setMenu(true));
+  drawer?.addEventListener('click', (e) => { if (e.target === drawer || e.target.closest('[data-drawer-close]')) setMenu(false); });
+
+  // Випадне меню «Каталог»
+  const catmenu = document.querySelector('[data-catmenu]');
+  const catBtn = catmenu?.querySelector('button');
+  const catPanel = catmenu?.querySelector('.catmenu-panel');
+  const setCat = (open) => { if (!catPanel) return; catPanel.hidden = !open; catBtn.setAttribute('aria-expanded', open); };
+  catBtn?.addEventListener('click', (e) => { e.stopPropagation(); setCat(catPanel.hidden); });
+  document.addEventListener('click', (e) => { if (catPanel && !catPanel.hidden && !catmenu.contains(e.target)) setCat(false); });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    if (drawer && !drawer.hidden) setMenu(false);
+    if (catPanel && !catPanel.hidden) { setCat(false); catBtn.focus(); }
+    hideResults();
+  });
+
+  // Дані товарів для пошуку й кошика: завантажуються один раз
+  let productsPromise;
+  const loadProducts = () => (productsPromise ||= fetch('/products.json').then((r) => r.json()));
+  const norm = (s) => String(s).toLowerCase().replace(/[’'ʼ`"«»“”]/g, '').replace(/ё/g, 'е');
+
+  // Пошук у шапці з підказками
+  const searchForm = document.querySelector('[data-search]');
+  const searchInput = searchForm?.querySelector('input');
+  const results = searchForm?.querySelector('[data-search-results]');
+  function hideResults() { if (results) results.hidden = true; }
+  document.querySelector('[data-search-toggle]')?.addEventListener('click', () => {
+    searchForm.classList.toggle('open');
+    if (searchForm.classList.contains('open')) searchInput.focus();
+  });
+  searchInput?.addEventListener('focus', loadProducts, { once: true });
+  searchInput?.addEventListener('input', async () => {
+    const q = norm(searchInput.value.trim());
+    if (q.length < 2) return hideResults();
+    const words = q.split(/\s+/);
+    const found = (await loadProducts()).filter((p) => words.every((w) => norm(p.name).includes(w)));
+    results.innerHTML = found.length
+      ? found.slice(0, 6).map((p) => `<a href="${p.url}">${p.image ? `<img src="${esc(p.image)}" alt="" width="48" height="48">` : '<span></span>'}<span>${esc(p.name)}</span><b>${fmt(p.price)}</b></a>`).join('') +
+        `<a class="search-all" href="/catalog/?q=${encodeURIComponent(searchInput.value.trim())}">Усі результати (${found.length})</a>`
+      : '<p>Нічого не знайдено</p>';
+    results.hidden = false;
+  });
+  document.addEventListener('click', (e) => { if (searchForm && !searchForm.contains(e.target)) hideResults(); });
+
+  // Стрічки товарів зі стрілками
+  document.querySelectorAll('[data-rail]').forEach((rail) => {
+    const track = rail.querySelector('.rail-track');
+    const prev = rail.querySelector('[data-rail-prev]');
+    const next = rail.querySelector('[data-rail-next]');
+    const update = () => {
+      const max = track.scrollWidth - track.clientWidth - 2;
+      prev.hidden = next.hidden = max <= 0;
+      prev.disabled = track.scrollLeft <= 2;
+      next.disabled = track.scrollLeft >= max;
+    };
+    prev.addEventListener('click', () => track.scrollBy({ left: -track.clientWidth * 0.9, behavior: 'smooth' }));
+    next.addEventListener('click', () => track.scrollBy({ left: track.clientWidth * 0.9, behavior: 'smooth' }));
+    track.addEventListener('scroll', update, { passive: true });
+    addEventListener('resize', update);
+    update();
+  });
+
+  // Каталог: сортування й фільтр за ?q=
+  const gridEl = document.querySelector('[data-grid]');
+  const sortSel = document.querySelector('[data-sort]');
+  sortSel?.addEventListener('change', () => {
+    const cards = [...gridEl.children];
+    const num = (el, k) => Number(el.dataset[k]) || 0;
+    const by = {
+      order: (a, b) => num(a, 'order') - num(b, 'order'),
+      'price-asc': (a, b) => num(a, 'price') - num(b, 'price'),
+      'price-desc': (a, b) => num(b, 'price') - num(a, 'price'),
+      discount: (a, b) => num(b, 'discount') - num(a, 'discount'),
+    }[sortSel.value];
+    cards.sort(by).forEach((c) => gridEl.append(c));
+  });
+  const qParam = new URLSearchParams(location.search).get('q');
+  const note = document.querySelector('[data-search-note]');
+  if (gridEl && note && qParam) {
+    const words = norm(qParam.trim()).split(/\s+/).filter(Boolean);
+    let n = 0;
+    [...gridEl.children].forEach((c) => { const ok = words.every((w) => c.dataset.name.includes(w)); c.hidden = !ok; n += ok; });
+    note.textContent = `Результати пошуку «${qParam}»`;
+    note.hidden = false;
+    document.querySelector('[data-count]').textContent = `Знайдено: ${n}`;
+    document.querySelector('[data-search-empty]').hidden = n > 0;
+    if (searchInput) searchInput.value = qParam;
+  }
 
   // Галерея товару
   document.querySelectorAll('[data-gallery-thumb]').forEach((btn) =>
@@ -76,8 +169,7 @@
       const name = btn.closest('.card')?.querySelector('.card-title')?.textContent.trim() || 'Товар';
       toast(`<span>«${esc(name)}» додано в кошик</span><a class="btn btn-small" href="/cart/">Оформити</a>`);
       btn.classList.add('added');
-      btn.textContent = 'В кошику ✓';
-      setTimeout(() => { btn.classList.remove('added'); btn.textContent = 'У кошик'; }, 2000);
+      setTimeout(() => btn.classList.remove('added'), 1500);
     }),
   );
 
@@ -126,7 +218,7 @@
   if (root) initCart(root);
 
   async function initCart(root) {
-    const products = await fetch('/products.json').then((r) => r.json());
+    const products = await loadProducts();
     const byId = Object.fromEntries(products.map((p) => [p.id, p]));
     const form = root.querySelector('[data-checkout]');
 
