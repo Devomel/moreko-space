@@ -1,8 +1,12 @@
+import { slugify } from './products.mjs';
+
 export const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 export const formatPrice = (n, site) =>
   `${new Intl.NumberFormat('uk-UA', { maximumFractionDigits: 2 }).format(n)}\u00a0${site.currencyLabel}`;
+
+export const categoryUrl = (c) => `/category/${slugify(c)}/`;
 
 // Опис товару з таблиці: абзаци з порожніх рядків, рядки з «- » стають списком.
 export function descriptionToHtml(text) {
@@ -19,6 +23,19 @@ export function descriptionToHtml(text) {
 
 const absUrl = (site, p) => (/^https?:/.test(p) ? p : site.baseUrl.replace(/\/$/, '') + p);
 
+const ICONS = {
+  menu: '<svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
+  bag: '<svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M5 8h14l-1 13H6L5 8Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M9 10V6a3 3 0 0 1 6 0v4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
+  grid: '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></g></svg>',
+};
+
+// Текстовий логотип «moReko»: частини й кольори задаються в site.json → brand.logoParts
+function logo(site, cls = '') {
+  if (site.brand.logoImage) return `<img src="${esc(site.brand.logoImage)}" alt="${esc(site.brand.name)}" height="36">`;
+  const parts = site.brand.logoParts || [{ text: site.brand.name }];
+  return `<span class="logo-word ${cls}">${parts.map((p) => `<span${p.color ? ` style="color:${esc(p.color)}"` : ''}>${esc(p.text)}</span>`).join('')}</span>`;
+}
+
 function paymentBadges() {
   return `<div class="pay-badges" aria-label="Приймаємо до оплати">
     <img src="/img/visa.svg" alt="Visa" width="52" height="32" loading="lazy">
@@ -33,11 +50,11 @@ export function layout(site, { title, description, path, body, jsonLd = [], ogIm
   const nav = site.nav
     .map((n) => `<a href="${esc(n.url)}"${n.url === path ? ' aria-current="page"' : ''}>${esc(n.title)}</a>`)
     .join('');
-  const footerNav = site.footerNav.map((n) => `<li><a href="${esc(n.url)}">${esc(n.title)}</a></li>`).join('');
+  const footerNav = site.footerNav.map((n) => `<a href="${esc(n.url)}">${esc(n.title)}</a>`).join('');
   const socials = (s.socials || [])
     .filter((x) => /^https?:/.test(x.url))
     .map((x) => `<a href="${esc(x.url)}" rel="noopener" target="_blank">${esc(x.name)}</a>`)
-    .join(' · ');
+    .join('');
 
   return `<!DOCTYPE html>
 <html lang="${esc(site.lang)}">
@@ -55,43 +72,34 @@ ${noindex ? '<meta name="robots" content="noindex">' : ''}
 <meta property="og:url" content="${esc(canonical)}">
 ${ogImage ? `<meta property="og:image" content="${esc(absUrl(site, ogImage))}">` : ''}
 <link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mulish:wght@400;600;700&family=Cormorant+Garamond:wght@400;500&display=swap">
 <link rel="stylesheet" href="/styles.css?v=${site._buildId}">
 ${jsonLd.map((j) => `<script type="application/ld+json">${JSON.stringify(j).replace(/</g, '\\u003c')}</script>`).join('\n')}
 </head>
 <body>
 <header class="site-header">
   <div class="container header-inner">
-    <a class="logo" href="/"><img src="${esc(site.brand.logo)}" alt="${esc(site.brand.name)}" height="36"></a>
-    <button class="nav-toggle" aria-label="Меню" aria-expanded="false" aria-controls="site-nav">☰</button>
+    <button class="nav-toggle" aria-label="Меню" aria-expanded="false" aria-controls="site-nav">${ICONS.menu}</button>
+    <a class="logo" href="/" aria-label="${esc(site.brand.name)}: на головну">${logo(site)}</a>
     <nav id="site-nav" class="site-nav">${nav}</nav>
-    <a class="cart-link" href="/cart/" aria-label="Кошик">Кошик <span class="cart-count" data-cart-count hidden>0</span></a>
+    <a class="cart-link" href="/cart/" aria-label="Кошик">${ICONS.bag}<span class="cart-count" data-cart-count hidden>0</span></a>
   </div>
 </header>
 <main class="container main">
 ${body}
 </main>
 <footer class="site-footer">
-  <div class="container footer-grid">
-    <div>
-      <img src="${esc(site.brand.logo)}" alt="${esc(site.brand.name)}" height="32" class="footer-logo">
-      <p>${esc(site.brand.tagline)}</p>
-      ${socials ? `<p>${socials}</p>` : ''}
-    </div>
-    <div>
-      <h3>Покупцям</h3>
-      <ul>${footerNav}</ul>
-    </div>
-    <div>
-      <h3>Контакти</h3>
-      <p><a href="tel:${esc(site._phoneHref)}">${esc(s.phone)}</a><br>
-      <a href="mailto:${esc(s.email)}">${esc(s.email)}</a><br>
-      ${esc(s.workingHours)}</p>
-      <p class="muted small">${esc(s.legalName)}<br>РНОКПП / ЄДРПОУ ${esc(s.taxId)}<br>${esc(s.legalAddress)}</p>
-    </div>
-  </div>
-  <div class="container footer-bottom">
-    <span>© ${new Date().getFullYear()} ${esc(site.brand.name)}. Ціни вказано в гривнях.</span>
+  <div class="container footer-inner">
+    <a href="/" class="footer-logo">${logo(site)}</a>
+    <a class="footer-phone" href="tel:${esc(site._phoneHref)}">${esc(s.phone)}</a>
+    <p class="footer-contacts"><a href="mailto:${esc(s.email)}">${esc(s.email)}</a><br>${esc(s.workingHours)}</p>
+    <nav class="footer-nav">${footerNav}</nav>
+    ${socials ? `<p class="footer-socials">${socials}</p>` : ''}
+    <p class="footer-legal">${esc(s.legalName)} · РНОКПП / ЄДРПОУ ${esc(s.taxId)}<br>${esc(s.legalAddress)}</p>
     ${paymentBadges()}
+    <p class="footer-copy">© ${new Date().getFullYear()} ${esc(site.brand.name)}. Ціни вказано в гривнях.</p>
   </div>
 </footer>
 <script src="/app.js?v=${site._buildId}" defer></script>
@@ -101,8 +109,9 @@ ${body}
 }
 
 function priceHtml(p, site) {
-  return `<span class="price">${formatPrice(p.price, site)}</span>${
-    p.oldPrice && p.oldPrice > p.price ? ` <s class="old-price">${formatPrice(p.oldPrice, site)}</s>` : ''
+  const sale = p.oldPrice && p.oldPrice > p.price;
+  return `<span class="price${sale ? ' is-sale' : ''}">${formatPrice(p.price, site)}</span>${
+    sale ? ` <s class="old-price">${formatPrice(p.oldPrice, site)}</s>` : ''
   }`;
 }
 
@@ -111,42 +120,63 @@ export function productCard(p, site) {
   return `<article class="card${p.available ? '' : ' is-out'}">
   <a href="/product/${p.id}/" class="card-img">${
     img ? `<img src="${esc(img)}" alt="${esc(p.name)}" loading="lazy" width="600" height="600">` : '<span class="no-img"></span>'
-  }</a>
+  }${p.badge ? `<span class="card-badge">${esc(p.badge)}</span>` : ''}</a>
   <div class="card-body">
-    <h2 class="card-title"><a href="/product/${p.id}/">${esc(p.name)}</a></h2>
+    <h3 class="card-title"><a href="/product/${p.id}/">${esc(p.name)}</a></h3>
     <div class="card-price">${priceHtml(p, site)}</div>
     ${
       p.available
-        ? `<button class="btn btn-small" data-add-to-cart="${esc(p.id)}">У кошик</button>`
-        : '<span class="badge">Немає в наявності</span>'
+        ? `<button class="card-buy" data-add-to-cart="${esc(p.id)}">Купити</button>`
+        : '<span class="card-out">Немає в наявності</span>'
     }
   </div>
 </article>`;
 }
 
+const grid = (list, site) => `<div class="grid">${list.map((p) => productCard(p, site)).join('\n')}</div>`;
+
+export function categoryList(products) {
+  const map = new Map();
+  for (const p of products) if (p.category && !map.has(p.category)) map.set(p.category, p.images[0] || '');
+  return [...map].map(([name, image]) => ({ name, image, url: categoryUrl(name) }));
+}
+
 export function homePage(site, products) {
-  const categories = [...new Set(products.map((p) => p.category).filter(Boolean))];
-  const grid = (list) => `<div class="grid">${list.map((p) => productCard(p, site)).join('\n')}</div>`;
-  const catalog =
-    categories.length > 1
-      ? categories
-          .map((c) => `<section class="category"><h2 class="section-title">${esc(c)}</h2>${grid(products.filter((p) => p.category === c))}</section>`)
-          .join('\n') + (products.some((p) => !p.category) ? grid(products.filter((p) => !p.category)) : '')
-      : grid(products);
+  const h = site.home;
+  const hits = products.filter((p) => p.badge && p.available).slice(0, 8);
+  const cats = categoryList(products);
 
   return `<section class="hero">
-  <h1>${esc(site.brand.name)}</h1>
-  <p class="lead">${esc(site.brand.tagline)}</p>
-  <p>${esc(site.brand.description)}</p>
+  <div class="hero-text">
+    <p class="hero-kicker">${esc(h.kicker)}</p>
+    <h1 class="hero-title">${esc(h.title)}</h1>
+    <a class="btn-outline" href="#catalog">${esc(h.button)}</a>
+  </div>
+  <div class="hero-img">${h.image ? `<img src="${esc(h.image)}" alt="" width="800" height="600">` : ''}</div>
 </section>
-<section id="catalog" aria-label="Каталог">
-${products.length ? catalog : '<p class="empty">Товари скоро з’являться.</p>'}
-</section>
-<section class="usp">
-  <div><strong>Доставка по Україні</strong><span>Нова пошта, Укрпошта. Відправка за ${esc(site.delivery.processingTime)}.</span></div>
-  <div><strong>Безпечна оплата</strong><span>Visa / Mastercard, оплата на рахунок або при отриманні.</span></div>
-  <div><strong>Повернення ${esc(site.returns.days)} днів</strong><span>Відповідно до Закону «Про захист прав споживачів».</span></div>
+
+<ol class="benefits">
+${h.benefits.map((b, i) => `  <li><span class="benefit-num">${i + 1}</span><span>${esc(b)}</span></li>`).join('\n')}
+</ol>
+
+<p class="catalog-link"><a href="#catalog">${ICONS.grid}<span>Каталог товарів</span></a></p>
+
+${hits.length ? `<section class="section"><h2 class="section-title">Хіти</h2>${grid(hits, site)}</section>` : ''}
+
+${cats.length ? `<section class="section"><h2 class="section-title">Популярні категорії</h2>
+<div class="cats">${cats.map((c) => `<a class="cat" href="${c.url}">${c.image ? `<img src="${esc(c.image)}" alt="" loading="lazy" width="300" height="300">` : '<span class="no-img"></span>'}<span>${esc(c.name)}</span></a>`).join('')}</div>
+</section>` : ''}
+
+<section class="section" id="catalog">
+<h2 class="section-title">Каталог</h2>
+${products.length ? grid(products, site) : '<p class="empty">Товари скоро з’являться.</p>'}
 </section>`;
+}
+
+export function categoryPage(site, name, products) {
+  return `<nav class="breadcrumbs" aria-label="Навігація"><a href="/">Головна</a> / <span>${esc(name)}</span></nav>
+<h1 class="page-title">${esc(name)}</h1>
+${grid(products, site)}`;
 }
 
 export function productPage(site, p) {
@@ -163,10 +193,15 @@ export function productPage(site, p) {
 </div>`
     : '<div class="gallery"><span class="no-img"></span></div>';
 
-  return `<nav class="breadcrumbs" aria-label="Навігація"><a href="/">Каталог</a> / <span>${esc(p.name)}</span></nav>
+  const crumbs = p.category
+    ? `<a href="/">Головна</a> / <a href="${categoryUrl(p.category)}">${esc(p.category)}</a> / <span>${esc(p.name)}</span>`
+    : `<a href="/">Головна</a> / <span>${esc(p.name)}</span>`;
+
+  return `<nav class="breadcrumbs" aria-label="Навігація">${crumbs}</nav>
 <div class="product">
   ${gallery}
   <div class="product-info">
+    ${p.badge ? `<span class="product-badge">${esc(p.badge)}</span>` : ''}
     <h1>${esc(p.name)}</h1>
     <div class="product-price">${priceHtml(p, site)}</div>
     <p class="stock ${p.available ? 'in' : 'out'}">${p.available ? 'В наявності' : 'Немає в наявності'}</p>
@@ -175,14 +210,24 @@ export function productPage(site, p) {
         ? `<div class="buy-row">
       <label class="qty"><span class="sr-only">Кількість</span><input type="number" min="1" max="99" value="1" data-qty-for="${esc(p.id)}"></label>
       <button class="btn" data-add-to-cart="${esc(p.id)}" data-go-cart>Купити</button>
-    </div>`
+      <button class="btn-outline" type="button" data-quick-open>Купити в один клік</button>
+    </div>
+    <form class="quick-order" data-quick-order="${esc(p.id)}" hidden novalidate>
+      <p>Залиште ім'я та телефон, і ми передзвонимо, щоб оформити замовлення.</p>
+      <input name="name" placeholder="Ім'я" required autocomplete="name" maxlength="100">
+      <input name="phone" type="tel" placeholder="+380" required autocomplete="tel" maxlength="20">
+      <input name="website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <label class="agree"><input type="checkbox" name="agree" required> <span>Погоджуюсь з <a href="/offer/" target="_blank">офертою</a> та <a href="/privacy/" target="_blank">політикою конфіденційності</a></span></label>
+      <p class="form-error" data-form-error hidden></p>
+      <button class="btn" type="submit">Замовити</button>
+    </form>`
         : ''
     }
     <div class="product-desc">${descriptionToHtml(p.description)}</div>
     <ul class="product-terms">
-      <li><a href="/delivery-payment/">Доставка</a>: ${esc(site.delivery.processingTime)} на відправку, по всій Україні.</li>
-      <li><a href="/delivery-payment/">Оплата</a>: Visa / Mastercard, на рахунок або при отриманні.</li>
-      <li><a href="/returns/">Повернення</a>: протягом ${esc(site.returns.days)} днів.</li>
+      <li><a href="/delivery-payment/">Доставка</a>: відправка за ${esc(site.delivery.processingTime)}, по всій Україні.</li>
+      <li><a href="/delivery-payment/">Оплата</a>: при отриманні, карткою Visa / Mastercard або на рахунок.</li>
+      <li><a href="/returns/">Обмін та повернення</a>: протягом ${esc(site.returns.days)} днів.</li>
     </ul>
   </div>
 </div>`;
@@ -198,6 +243,7 @@ export function productJsonLd(site, p) {
     description: p.description.slice(0, 5000),
     image: p.images.map((i) => absUrl(site, i)),
     brand: { '@type': 'Brand', name: site.brand.name },
+    ...(p.category ? { category: p.category } : {}),
     offers: {
       '@type': 'Offer',
       url,
@@ -235,7 +281,7 @@ export function organizationJsonLd(site) {
     name: site.brand.name,
     legalName: s.legalName,
     url: site.baseUrl,
-    logo: absUrl(site, site.brand.logo),
+    logo: absUrl(site, '/img/favicon.svg'),
     email: s.email,
     telephone: s.phone,
     address: { '@type': 'PostalAddress', streetAddress: s.legalAddress, addressCountry: 'UA' },
@@ -244,7 +290,7 @@ export function organizationJsonLd(site) {
 }
 
 export function cartPage(site) {
-  return `<h1>Кошик</h1>
+  return `<h1 class="page-title">Кошик</h1>
 <div data-cart-root>
   <p class="empty" data-cart-empty hidden>Кошик порожній. <a href="/">Перейти до каталогу</a></p>
   <div data-cart-filled hidden>

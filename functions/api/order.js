@@ -27,7 +27,9 @@ export async function onRequestPost({ request, env }) {
     payment: clean(body.payment, 100),
     comment: clean(body.comment, 1000),
   };
-  if (!order.name || !order.city || !order.address) return json({ ok: false, error: 'Заповніть обов\'язкові поля' }, 400);
+  // quick: «Покупка в один клік», лише ім'я та телефон
+  const quick = body.quick === true;
+  if (!order.name || (!quick && (!order.city || !order.address))) return json({ ok: false, error: 'Заповніть обов\'язкові поля' }, 400);
   if (!/^\+?[\d\s()-]{9,20}$/.test(order.phone)) return json({ ok: false, error: 'Перевірте номер телефону' }, 400);
   if (!body.agree) return json({ ok: false, error: 'Потрібна згода з умовами оферти' }, 400);
   if (!Array.isArray(body.items) || !body.items.length || body.items.length > 50)
@@ -49,7 +51,7 @@ export async function onRequestPost({ request, env }) {
   const orderId = new Date().toISOString().slice(2, 10).replace(/-/g, '') + '-' + Math.random().toString(36).slice(2, 6).toUpperCase();
 
   const text = [
-    `<b>🛒 Нове замовлення ${orderId}</b>`,
+    `<b>${quick ? '⚡ Покупка в один клік' : '🛒 Нове замовлення'} ${orderId}</b>`,
     '',
     ...lines,
     `<b>Разом: ${total} грн</b>`,
@@ -57,8 +59,8 @@ export async function onRequestPost({ request, env }) {
     `👤 ${html(order.name)}`,
     `📞 ${html(order.phone)}`,
     order.email ? `✉️ ${html(order.email)}` : null,
-    `🚚 ${html(order.delivery)}: ${html(order.city)}, ${html(order.address)}`,
-    `💳 ${html(order.payment)}`,
+    quick ? '☎️ Передзвоніть, щоб уточнити доставку й оплату' : `🚚 ${html(order.delivery)}: ${html(order.city)}, ${html(order.address)}`,
+    quick ? null : `💳 ${html(order.payment)}`,
     order.comment ? `💬 ${html(order.comment)}` : null,
   ].filter((x) => x !== null).join('\n');
 

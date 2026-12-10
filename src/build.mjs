@@ -66,6 +66,18 @@ for (const p of products) {
   }));
 }
 
+// Сторінки категорій
+const categories = t.categoryList(products);
+for (const c of categories) {
+  await writePage(c.url, t.layout(site, {
+    title: c.name,
+    description: `${c.name}: купити в інтернет-магазині ${site.brand.name}. Доставка по Україні.`,
+    path: c.url,
+    body: t.categoryPage(site, c.name, products.filter((p) => p.category === c.name)),
+    ogImage: c.image,
+  }));
+}
+
 // Інформаційні сторінки з content/pages/*.html
 const get = (keyPath) => keyPath.split('.').reduce((o, k) => (o == null ? o : o[k]), site);
 const today = new Date().toLocaleDateString('uk-UA', { day: '2-digit', month: '2-digit', year: 'numeric' });
@@ -119,7 +131,7 @@ await writePage('/products.json', JSON.stringify(
 ));
 
 // sitemap.xml, robots.txt
-const urls = ['/', ...products.map((p) => `/product/${p.id}/`), ...infoPages];
+const urls = ['/', ...categories.map((c) => c.url), ...products.map((p) => `/product/${p.id}/`), ...infoPages];
 await writePage('/sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${urls.map((u) => `  <url><loc>${t.esc(site.baseUrl + u)}</loc></url>`).join('\n')}
@@ -153,6 +165,7 @@ ${products.map((p) => {
   ${sale ? `<g:sale_price>${p.price.toFixed(2)} ${site.currency}</g:sale_price>` : ''}
   <g:condition>new</g:condition>
   <g:brand>${t.esc(site.brand.name)}</g:brand>
+  ${p.category ? `<g:product_type>${t.esc(p.category)}</g:product_type>` : ''}
   <g:identifier_exists>no</g:identifier_exists>
 </item>`;
 }).join('\n')}

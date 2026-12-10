@@ -122,6 +122,46 @@
     render();
   }
 
+  // Покупка в один клік: лише ім'я та телефон
+  document.querySelector('[data-quick-open]')?.addEventListener('click', () => {
+    const f = document.querySelector('[data-quick-order]');
+    f.hidden = !f.hidden;
+    if (!f.hidden) f.name.focus();
+  });
+  document.querySelectorAll('[data-quick-order]').forEach((form) =>
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const errorEl = form.querySelector('[data-form-error]');
+      form.querySelectorAll('input').forEach((el) => el.classList.add('touched'));
+      errorEl.hidden = true;
+      if (!form.checkValidity()) {
+        errorEl.textContent = form.agree.checked ? 'Вкажіть ім\'я та телефон.' : 'Потрібно погодитися з умовами оферти.';
+        errorEl.hidden = false;
+        return;
+      }
+      const btn = form.querySelector('[type="submit"]');
+      btn.disabled = true;
+      const id = form.dataset.quickOrder;
+      const qty = parseInt(document.querySelector(`[data-qty-for="${CSS.escape(id)}"]`)?.value, 10) || 1;
+      const data = { ...Object.fromEntries(new FormData(form)), quick: true, items: [{ id, qty }] };
+      try {
+        const res = await fetch('/api/order', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok || !json.ok) throw new Error(json.error || 'Помилка сервера');
+        location.href = '/thanks/?n=' + encodeURIComponent(json.orderId);
+      } catch (err) {
+        errorEl.textContent = 'Не вдалося надіслати: ' + err.message + '.';
+        errorEl.hidden = false;
+        btn.disabled = false;
+      }
+    }),
+  );
+
+  const header = document.querySelector('.site-header');
+  const onScroll = () => header?.classList.toggle('scrolled', scrollY > 4);
+  addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+
   const num = document.querySelector('[data-order-number]');
   const n = new URLSearchParams(location.search).get('n');
   if (num && n) num.textContent = 'Номер замовлення: ' + n;

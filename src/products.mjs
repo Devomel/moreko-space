@@ -13,6 +13,7 @@ const ALIASES = {
   category: ['category', 'категорія'],
   sort: ['sort', 'order', 'порядок'],
   hidden: ['hidden', 'приховати'],
+  badge: ['badge', 'label', 'мітка', 'стікер'],
 };
 
 function pick(row, field) {
@@ -112,6 +113,7 @@ export async function loadProducts({ sample, root }) {
       images,
       available: availableRaw === '' ? true : !isNo(availableRaw),
       category: pick(row, 'category'),
+      badge: pick(row, 'badge'),
       sort: Number(pick(row, 'sort')) || line * 1000,
     });
   });
