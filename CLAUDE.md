@@ -33,11 +33,12 @@ moreko.space ── POST /api/order ──► functions/api/order.js ──► T
 | `src/serve.mjs` | Локальний статичний сервер для `dist/` на :8788 (без `/api/order`). |
 | `content/site.json` | Бренд, тексти головної (`home`), реквізити продавця (`seller`), доставка, оплата, повернення, меню. Поля з `TODO` ще не заповнені власником. |
 | `content/pages/*.html` | Інфо-сторінки: about, contacts, delivery-payment, returns, offer, privacy. Перші рядки `<!-- title: … -->` і `<!-- description: … -->`. Змінні `{{seller.phone}}`, `{{list:delivery.methods}}`, а також спеціальні `{{baseUrl}}`, `{{phoneHref}}`, `{{offerDate}}`, `{{freeDeliveryText}}`, `{{socialLinks}}`. Кожен новий `.html` автоматично стає сторінкою `/<ім'я>/`. |
-| `static/styles.css` | Увесь CSS. Тема в `:root` на початку файлу. В кінці блок «UX-доповнення». |
+| `static/styles.css` | Увесь CSS. Тема в `:root` на початку файлу. Липка шапка на десктопі ≈140 px, тому липкі блоки (`.gallery`, `.cart-summary`) мають `top: 160px`; при зміні висоти шапки поправ і їх. |
 | `static/app.js` | Клієнтський JS без бібліотек: кошик у `localStorage` (`cart.v1` = `{id: qty}`), повідомлення «додано в кошик», кнопки −/+, валідація з помилками під полями, відправка замовлення, «Покупка в один клік», закріплена мобільна панель «Купити», мобільне меню, галерея. |
 | `static/_headers` | Заголовки безпеки й кешу для Cloudflare Pages. |
 | `static/img/` | `favicon.svg`, `visa.svg`, `mastercard.svg` (спрощені, треба замінити на офіційні від еквайра). |
 | `functions/api/order.js` | `POST /api/order`. Пастка для ботів (поле `website`), перевірка полів і телефону, згода з офертою. **Ціни перераховуються з `/products.json` через `env.ASSETS`**, браузеру не довіряємо. Режим `quick: true` вимагає лише ім'я й телефон. Шле HTML-повідомлення в Telegram (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`). |
+| `functions/api/np.js` | `GET /api/np?city=…` (міста, спершу точний збіг і міста) і `GET /api/np?warehouses=<CityRef>&q=…` (відділення й поштомати; запит до НП за найдовшим словом, решта слів і «поштомат/відділення» фільтруються тут, число збігається як окреме число, точний номер першим). Проксі до API Нової пошти, працює без ключа; необов'язковий Secret `NOVA_POSHTA_API_KEY`. Кеш на краю Cloudflare (міста доба, відділення година), версія в ключі кешу `v=2`. У кошику `initNovaPoshta()` в `static/app.js`: автодоповнення міста (зберігає `cityRef`) і відділення для способу «Нова пошта — до відділення або поштомату»; для кур'єра й Укрпошти поле адреси звичайне. |
 | `apps-script/publish.gs` | Меню в Google Таблиці, яке викликає Deploy Hook (`DEPLOY_HOOK_URL` у властивостях скрипту). |
 | `data/` | Тестові товари й SVG-заглушки, використовуються тільки з `--sample` (у прод не копіюються). |
 

@@ -319,7 +319,7 @@ main:focus { outline: none; }
 /* ---------- Сторінка товару ---------- */
 .product { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 48px; align-items: start; }
 @media (max-width: 900px) { .product { grid-template-columns: 1fr; gap: 20px; } }
-.gallery { position: sticky; top: 100px; }
+.gallery { position: sticky; top: 160px; }   /* нижче липкої шапки (≈140 px) */
 .gallery-zoom { position: relative; display: block; border: 1px solid var(--line); border-radius: var(--radius-lg); overflow: hidden; background: #fff; cursor: zoom-in; }
 .gallery-main { width: 100%; aspect-ratio: 1; object-fit: contain; }
 .gallery .tags { top: 16px; left: 16px; }
@@ -380,7 +380,7 @@ main:focus { outline: none; }
 
 /* ---------- Кошик ---------- */
 .cart-layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 32px; align-items: start; }
-@media (max-width: 960px) { .cart-layout { grid-template-columns: 1fr; } .cart-summary { order: -1; } }
+@media (max-width: 960px) { .cart-layout { grid-template-columns: 1fr; } .cart-summary { order: -1; position: static; } }
 .cart-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: var(--radius-lg); }
 .cart-row { display: grid; grid-template-columns: 80px minmax(0, 1fr) auto auto 44px; align-items: center; gap: 16px; padding: 16px; border-bottom: 1px solid var(--line); }
 .cart-row:last-child { border-bottom: 0; }
@@ -402,7 +402,7 @@ main:focus { outline: none; }
   .remove { grid-area: del; align-self: start; }
 }
 .continue { display: inline-block; margin: 14px 0 28px; color: var(--text); font-weight: 600; }
-.cart-summary { position: sticky; top: 100px; padding: 24px; border-radius: var(--radius-lg); background: var(--beige); }
+.cart-summary { position: sticky; top: 160px; padding: 24px; border-radius: var(--radius-lg); background: var(--beige); }
 .summary-title { margin: 0; color: var(--muted); font-weight: 700; }
 .cart-total { margin: 4px 0 0; font-size: 30px; font-weight: 800; }
 .free-shipping { margin: 12px 0 0; font-size: 14px; }
@@ -428,6 +428,16 @@ main:focus { outline: none; }
 .agree .field-error { flex-basis: 100%; }
 .form-error { margin: 0 0 12px; color: #b3261e; }
 .field-error { color: #b3261e; font-size: 13px; font-weight: 500; }
+.field-hint { color: var(--muted); font-size: 13px; font-weight: 400; }
+
+/* Підказки міст і відділень Нової пошти */
+.ac { position: relative; }
+.ac-list { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 20; margin: 0; padding: 6px; list-style: none; max-height: 320px; overflow: auto; background: #fff; border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); font-weight: 400; }
+.ac-list li { display: flex; flex-direction: column; padding: 9px 12px; border-radius: 8px; cursor: pointer; line-height: 1.35; }
+.ac-list li[aria-selected="true"], .ac-list li:hover { background: var(--primary-soft); }
+.ac-list small { color: var(--muted); font-size: 12px; }
+.ac-list .ac-empty { color: var(--muted); cursor: default; background: none !important; }
+.ac-list .ac-kind { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 4px; background: var(--beige); color: var(--muted); font-size: 11px; font-weight: 700; }
 
 /* ---------- Інформаційні сторінки ---------- */
 .info-page { max-width: 860px; margin-top: 24px; }

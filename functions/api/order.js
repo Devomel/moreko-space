@@ -21,7 +21,7 @@ export async function onRequestPost({ request, env }) {
     name: clean(body.name, 100),
     phone: clean(body.phone, 20),
     email: clean(body.email, 100),
-    city: clean(body.city, 100),
+    city: clean(body.city, 120),
     delivery: clean(body.delivery, 100),
     address: clean(body.address, 200),
     payment: clean(body.payment, 100),

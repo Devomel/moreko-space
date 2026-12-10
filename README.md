@@ -84,6 +84,7 @@ Google Таблиця (товари) ──► Cloudflare Pages: npm run build �
    - `SHEET_NAME`: `Products` (якщо аркуш має іншу назву)
    - `NODE_VERSION`: `20`
    - `TELEGRAM_BOT_TOKEN` (тип Secret): токен бота від @BotFather
+   - `NOVA_POSHTA_API_KEY` (необов'язково, Secret): ключ API Нової пошти; пошук міст і відділень у кошику працює і без нього
    - `TELEGRAM_CHAT_ID`: id чату чи групи для замовлень (додайте бота в групу, напишіть щось, відкрийте `https://api.telegram.org/bot<TOKEN>/getUpdates` і візьміть `chat.id`)
 4. Custom domains → `moreko.space` (DNS у Cloudflare підтягнеться автоматично).
 5. Settings → Builds → **Deploy hooks** → створіть хук і скопіюйте URL.

@@ -536,11 +536,11 @@ export function cartPage(site) {
           <label>Ім'я та прізвище*<input name="name" required autocomplete="name" maxlength="100"></label>
           <label>Телефон*<input name="phone" type="tel" inputmode="tel" required autocomplete="tel" placeholder="+380 XX XXX XX XX" maxlength="20"></label>
           <label>Email<input name="email" type="email" autocomplete="email" maxlength="100"></label>
-          <label>Місто*<input name="city" required autocomplete="address-level2" maxlength="100"></label>
           <label>Спосіб доставки*
-            <select name="delivery" required>${site.delivery.methods.map((m) => `<option>${esc(m)}</option>`).join('')}</select>
+            <select name="delivery" required data-delivery>${site.delivery.methods.map((m) => `<option>${esc(m)}</option>`).join('')}</select>
           </label>
-          <label>Відділення / адреса*<input name="address" required maxlength="200"></label>
+          <label class="ac full">Місто*<input name="city" required autocomplete="off" maxlength="100" placeholder="Почніть вводити назву" data-np-city role="combobox" aria-autocomplete="list" aria-expanded="false"><input type="hidden" name="cityRef"></label>
+          <label class="ac full"><span data-address-label>Відділення або поштомат*</span><input name="address" required maxlength="200" autocomplete="off" data-np-warehouse role="combobox" aria-autocomplete="list" aria-expanded="false"><small class="field-hint" data-address-hint>Спершу оберіть місто, потім номер відділення або вулицю</small></label>
           <label class="full">Спосіб оплати*
             <select name="payment" required>${site.payment.methods.map((m) => `<option>${esc(m)}</option>`).join('')}</select>
           </label>

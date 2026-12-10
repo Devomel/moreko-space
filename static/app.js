@@ -272,6 +272,8 @@
       const cart = read(); delete cart[id]; write(cart); render();
     });
 
+    initNovaPoshta(form);
+
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       if (!validate(form)) return;
@@ -285,6 +287,107 @@
     form.addEventListener('input', (e) => { if (e.target.classList.contains('touched')) validate(form); });
 
     render();
+  }
+
+  // Поле з випадним списком підказок (місто, відділення): ↑ ↓ Enter Esc, мишка або дотик
+  let acId = 0;
+  function autocomplete(input, { load, render, pick, minLength = 0 }) {
+    const list = document.createElement('ul');
+    list.className = 'ac-list';
+    list.id = `ac-${++acId}`;
+    list.setAttribute('role', 'listbox');
+    list.hidden = true;
+    input.setAttribute('aria-controls', list.id);
+    input.after(list);
+    let items = [];
+    let active = -1;
+    let timer;
+    let seq = 0;
+    const close = () => { list.hidden = true; input.setAttribute('aria-expanded', 'false'); active = -1; };
+    const highlight = (i) => {
+      active = i;
+      [...list.children].forEach((li, k) => li.setAttribute('aria-selected', k === i));
+      list.children[i]?.scrollIntoView({ block: 'nearest' });
+    };
+    const choose = (i) => { if (items[i]) { pick(items[i]); close(); } };
+    const show = (html) => { list.innerHTML = html; list.hidden = false; input.setAttribute('aria-expanded', 'true'); };
+    async function update() {
+      const q = input.value.trim();
+      if (q.length < minLength) return close();
+      const my = ++seq;
+      let res;
+      try { res = await load(q); } catch { if (my === seq) show('<li class="ac-empty">Не вдалося завантажити, введіть вручну</li>'); items = []; return; }
+      if (my !== seq) return;
+      if (res === null) return close();
+      items = res;
+      if (!items.length) return show('<li class="ac-empty">Нічого не знайдено</li>');
+      show(items.map((it, i) => `<li role="option" id="${list.id}-${i}" aria-selected="false" data-i="${i}">${render(it)}</li>`).join(''));
+      active = -1;
+    }
+    input.addEventListener('input', (e) => { if (!e.isTrusted) return; clearTimeout(timer); timer = setTimeout(update, 250); });
+    input.addEventListener('focus', () => { if (input.value.trim().length >= minLength) update(); });
+    input.addEventListener('keydown', (e) => {
+      if (list.hidden || !items.length) return;
+      if (e.key === 'ArrowDown') { e.preventDefault(); highlight(Math.min(items.length - 1, active + 1)); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); highlight(Math.max(0, active - 1)); }
+      else if (e.key === 'Enter' && active >= 0) { e.preventDefault(); choose(active); }
+      else if (e.key === 'Escape') close();
+    });
+    list.addEventListener('mousedown', (e) => e.preventDefault()); // не втрачати фокус до кліку
+    list.addEventListener('click', (e) => { const li = e.target.closest('[data-i]'); if (li) choose(Number(li.dataset.i)); });
+    input.addEventListener('blur', () => setTimeout(close, 150));
+    return { close };
+  }
+
+  // Нова пошта: місто з довідника НП, далі відділення або поштомат цього міста
+  function initNovaPoshta(form) {
+    const delivery = form.querySelector('[data-delivery]');
+    const city = form.querySelector('[data-np-city]');
+    const cityRef = form.querySelector('[name="cityRef"]');
+    const addr = form.querySelector('[data-np-warehouse]');
+    const label = form.querySelector('[data-address-label]');
+    const hint = form.querySelector('[data-address-hint]');
+    if (!delivery || !city || !addr) return;
+    const api = (qs) => fetch('/api/np?' + qs).then((r) => r.json()).then((j) => { if (!j.ok) throw new Error(j.error); return j.items; });
+    const isNP = () => /нова пошта/i.test(delivery.value);
+    const isBranch = () => isNP() && /відділ|поштомат/i.test(delivery.value);
+
+    autocomplete(city, {
+      minLength: 2,
+      load: (q) => (isNP() ? api('city=' + encodeURIComponent(q)) : Promise.resolve(null)),
+      render: (c) => `<span>${esc(c.name)}</span><small>${esc([c.type, c.area && c.area + ' обл.'].filter(Boolean).join(', '))}</small>`,
+      pick: (c) => {
+        city.value = c.area && !/^київ$/i.test(c.name) ? `${c.name} (${c.area} обл.)` : c.name;
+        cityRef.value = c.ref;
+        addr.value = '';
+        city.dispatchEvent(new Event('input', { bubbles: true }));
+        if (isBranch()) addr.focus();
+      },
+    });
+    // Місто змінили вручну: відділення попереднього міста вже не підходять
+    city.addEventListener('input', (e) => { if (e.isTrusted) cityRef.value = ''; });
+
+    const wh = autocomplete(addr, {
+      load: (q) => {
+        if (!isBranch()) return Promise.resolve(null);
+        if (!cityRef.value) return Promise.resolve([]);
+        return api(`warehouses=${cityRef.value}&q=${encodeURIComponent(q)}`);
+      },
+      render: (w) => `<span>${esc(w.name)}${w.kind === 'postomat' ? '<span class="ac-kind">поштомат</span>' : ''}</span>`,
+      pick: (w) => { addr.value = w.name; addr.dispatchEvent(new Event('input', { bubbles: true })); },
+    });
+
+    function syncMode() {
+      const branch = isBranch();
+      label.textContent = branch ? 'Відділення або поштомат*' : /кур'?єр|адрес/i.test(delivery.value) ? 'Адреса доставки (вулиця, будинок, квартира)*' : 'Відділення*';
+      addr.placeholder = branch ? 'Номер відділення або вулиця' : '';
+      hint.hidden = !branch;
+      addr.setAttribute('role', branch ? 'combobox' : 'textbox');
+      city.placeholder = isNP() ? 'Почніть вводити назву' : '';
+      wh.close();
+    }
+    delivery.addEventListener('change', () => { addr.value = ''; syncMode(); });
+    syncMode();
   }
 
   // Покупка в один клік: лише ім'я та телефон
