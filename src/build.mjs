@@ -34,7 +34,7 @@ await mkdir(DIST, { recursive: true });
 await cp(path.join(rootDir, 'static'), DIST, { recursive: true });
 if (sample) await cp(path.join(rootDir, 'data', 'sample-img'), path.join(DIST, 'img', 'sample'), { recursive: true });
 
-warnings.push(...(await localizeImages(products, { distDir: DIST, cacheDir: path.join(rootDir, '.cache', 'img'), sample })));
+warnings.push(...(await localizeImages(products, { distDir: DIST, cacheDir: path.join(rootDir, '.cache', 'img'), staticDir: path.join(rootDir, 'static'), sample })));
 
 async function writePage(urlPath, html) {
   const file = urlPath.endsWith('/') ? path.join(DIST, urlPath, 'index.html') : path.join(DIST, urlPath);

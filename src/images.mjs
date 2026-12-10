@@ -19,13 +19,16 @@ async function loadSharp() {
   try { return (await import('sharp')).default; } catch { return null; }
 }
 
+// Власні оригінали: /img/src/<файл> на будь-якому з наших доменів або відносним шляхом
+const OWN_SRC = /^(?:https?:\/\/(?:[\w-]+\.)?(?:moreko-space\.pages\.dev|moreko\.space))?\/img\/src\/([^?#]+)$/;
+
 const exists = (f) => access(f).then(() => true, () => false);
 
 // Завантажує фото під час збірки, стискає в AVIF/WebP кількох розмірів і кладе у dist/img/p/.
 // Файли мають хеш у назві, тому їх можна кешувати назавжди (див. static/_headers).
 // Оригінали й готові варіанти кешуються в .cache/img між збірками.
 // Якщо скачати не вдалось, лишає зовнішнє посилання. Якщо немає sharp, копіює оригінал.
-export async function localizeImages(products, { distDir, cacheDir, sample }) {
+export async function localizeImages(products, { distDir, cacheDir, staticDir, sample }) {
   const outDir = path.join(distDir, 'img', 'p');
   await mkdir(outDir, { recursive: true });
   await mkdir(cacheDir, { recursive: true });
@@ -48,12 +51,18 @@ export async function localizeImages(products, { distDir, cacheDir, sample }) {
   return warnings;
 
   async function processOne({ p, url, i }) {
-      // Локальні файли з папки static (наприклад, /img/sample/1.svg) лишаємо як є.
-      if (url.startsWith('/') || sample) return url;
+      if (sample) return url;
+      // Оригінали, що лежать у репозиторії (static/img/src/), беремо з диска, без мережі.
+      // У таблиці вони записані як https://moreko-space.pages.dev/img/src/... або /img/src/...
+      const own = url.match(OWN_SRC);
+      // Інші локальні файли з папки static (наприклад, /img/sample/1.svg) лишаємо як є.
+      if (!own && url.startsWith('/')) return url;
       try {
         const key = createHash('sha1').update(url).digest('hex').slice(0, 16);
-        let cached = null;
-        for (const ext of Object.values(EXT)) {
+        let cached = own ? path.join(staticDir, 'img', 'src', decodeURIComponent(own[1])) : null;
+        if (own && own[1].includes('..')) throw new Error('недопустимий шлях');
+        if (cached && !(await exists(cached))) throw new Error(`немає файлу static/img/src/${own[1]}`);
+        if (!cached) for (const ext of Object.values(EXT)) {
           const f = path.join(cacheDir, `${key}.${ext}`);
           if (await exists(f)) { cached = f; break; }
         }
