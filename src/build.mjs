@@ -25,6 +25,9 @@ site._phoneHref = String(site.seller.phone).replace(/[^\d+]/g, '');
     else if (v && typeof v === 'object') findTodos(v, `${prefix}${k}.`);
   }
 })(site);
+for (const k of ['legalName', 'taxId', 'legalAddress', 'actualAddress', 'iban', 'bank', 'phone', 'email']) {
+  if (!String(site.seller[k] || '').trim()) warnings.push(`content/site.json: seller.${k} порожнє (на сайті рядок прихований)`);
+}
 
 const { products, warnings: pw } = await loadProducts({ sample, root: ROOT });
 warnings.push(...pw);
@@ -121,6 +124,9 @@ for (const file of (await readdir(new URL('content/pages/', ROOT))).filter((f) =
   let src = await readFile(new URL(`content/pages/${file}`, ROOT), 'utf8');
   const meta = {};
   src = src.replace(/<!--\s*(\w+):\s*(.*?)\s*-->\n?/g, (_, k, v) => { meta[k] = v; return ''; });
+  // {{#if seller.legalAddress}}…{{/if}}: блок виводиться, лише коли поле заповнене
+  const filled = (key) => { const v = get(key); return v != null && String(v).trim() !== '' && !String(v).includes('TODO'); };
+  src = src.replace(/\{\{#if\s+([\w.]+)\s*\}\}([\s\S]*?)\{\{\/if\}\}/g, (_, key, inner) => (filled(key) ? inner : ''));
   const fill = (s) =>
     s.replace(/\{\{\s*([\w.:]+)\s*\}\}/g, (m, key) => {
       if (key.startsWith('list:')) {

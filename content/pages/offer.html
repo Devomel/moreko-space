@@ -43,7 +43,7 @@
 <h2>10. Реквізити Продавця</h2>
 <p>{{seller.legalName}}<br>
 РНОКПП / ЄДРПОУ: {{seller.taxId}}<br>
-Адреса: {{seller.legalAddress}}<br>
-IBAN: {{seller.iban}}, {{seller.bank}}<br>
+{{#if seller.legalAddress}}Адреса: {{seller.legalAddress}}<br>
+{{/if}}IBAN: {{seller.iban}}, {{seller.bank}}<br>
 Телефон: {{seller.phone}}<br>
 Email: {{seller.email}}</p>

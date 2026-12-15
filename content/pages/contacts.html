@@ -13,8 +13,8 @@
     <h2>Реквізити продавця</h2>
     <p>{{seller.legalName}}</p>
     <p>РНОКПП / ЄДРПОУ: {{seller.taxId}}</p>
-    <p>Юридична адреса: {{seller.legalAddress}}</p>
-    <p>Фактична адреса: {{seller.actualAddress}}</p>
+    {{#if seller.legalAddress}}<p>Юридична адреса: {{seller.legalAddress}}</p>{{/if}}
+    {{#if seller.actualAddress}}<p>Фактична адреса: {{seller.actualAddress}}</p>{{/if}}
     <p>IBAN: {{seller.iban}}</p>
     <p>Банк: {{seller.bank}}</p>
   </div>

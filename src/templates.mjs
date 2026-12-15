@@ -191,7 +191,7 @@ ${body}
     <nav class="footer-col" aria-label="Каталог"><p class="footer-title">Каталог</p>${cats.map((c) => `<a href="${c.url}">${esc(c.name)}</a>`).join('')}<a href="/catalog/">Усі товари</a></nav>
     <nav class="footer-col" aria-label="Покупцям"><p class="footer-title">Покупцям</p>${site.footerNav.map((n) => `<a href="${esc(n.url)}">${esc(n.title)}</a>`).join('')}</nav>
     <div class="footer-col"><p class="footer-title">Продавець</p>
-      <p class="footer-legal">${esc(s.legalName)}<br>РНОКПП / ЄДРПОУ ${esc(s.taxId)}<br>${esc(s.legalAddress)}</p>
+      <p class="footer-legal">${esc(s.legalName)}<br>РНОКПП / ЄДРПОУ ${esc(s.taxId)}${s.legalAddress ? `<br>${esc(s.legalAddress)}` : ''}</p>
       ${paymentBadges()}
     </div>
   </div>
@@ -510,7 +510,7 @@ export function organizationJsonLd(site) {
     logo: absUrl(site, '/img/favicon.svg'),
     email: s.email,
     telephone: s.phone,
-    address: { '@type': 'PostalAddress', streetAddress: s.legalAddress, addressCountry: 'UA' },
+    ...(s.legalAddress ? { address: { '@type': 'PostalAddress', streetAddress: s.legalAddress, addressCountry: 'UA' } } : {}),
     sameAs: (s.socials || []).map((x) => x.url).filter((u) => /^https?:/.test(u)),
   };
 }

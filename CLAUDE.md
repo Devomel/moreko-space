@@ -32,7 +32,7 @@ moreko.space ── POST /api/order ──► functions/api/order.js ──► T
 | `src/templates.mjs` | Уся розмітка: `layout` (head, шапка, підвал), `homePage`, `categoryPage`, `productPage`, `productCard`, `cartPage`, `thankYouPage`, `notFoundPage`, JSON-LD (`productJsonLd`, `breadcrumbJsonLd`, `organizationJsonLd`). Хелпери `esc`, `formatPrice`, `categoryUrl`, `descriptionToHtml`, `picture()` (`<picture>` з AVIF/WebP `srcset` і `sizes`; усі фото товарів виводь тільки через нього), `thumbUrl()` (WebP 200 для кошика). |
 | `src/serve.mjs` | Локальний статичний сервер для `dist/` на :8788 (без `/api/order`). |
 | `content/site.json` | Бренд, тексти головної (`home`), реквізити продавця (`seller`), доставка, оплата, повернення, меню. Поля з `TODO` ще не заповнені власником. |
-| `content/pages/*.html` | Інфо-сторінки: about, contacts, delivery-payment, returns, offer, privacy. Перші рядки `<!-- title: … -->` і `<!-- description: … -->`. Змінні `{{seller.phone}}`, `{{list:delivery.methods}}`, а також спеціальні `{{baseUrl}}`, `{{phoneHref}}`, `{{offerDate}}`, `{{freeDeliveryText}}`, `{{socialLinks}}`. Кожен новий `.html` автоматично стає сторінкою `/<ім'я>/`. |
+| `content/pages/*.html` | Інфо-сторінки: about, contacts, delivery-payment, returns, offer, privacy. Перші рядки `<!-- title: … -->` і `<!-- description: … -->`. Змінні `{{seller.phone}}`, `{{list:delivery.methods}}`, умовний блок `{{#if seller.legalAddress}}…{{/if}}` (виводиться, лише коли поле заповнене), а також спеціальні `{{baseUrl}}`, `{{phoneHref}}`, `{{offerDate}}`, `{{freeDeliveryText}}`, `{{socialLinks}}`. Кожен новий `.html` автоматично стає сторінкою `/<ім'я>/`. |
 | `static/styles.css` | Увесь CSS. Тема в `:root` на початку файлу. Липка шапка на десктопі ≈140 px, тому липкі блоки (`.gallery`, `.cart-summary`) мають `top: 160px`; при зміні висоти шапки поправ і їх. |
 | `static/app.js` | Клієнтський JS без бібліотек: кошик у `localStorage` (`cart.v1` = `{id: qty}`), повідомлення «додано в кошик», кнопки −/+, валідація з помилками під полями, відправка замовлення, «Покупка в один клік», закріплена мобільна панель «Купити», мобільне меню, галерея. |
 | `static/_headers` | Заголовки безпеки й кешу для Cloudflare Pages. |
@@ -103,7 +103,7 @@ npx wrangler pages dev dist          # разом з /api/order; у .dev.vars TE
 Джерело товарів: сторінки `https://www.moreko.shop/?page_id=NNN`, на які ведуть групи оголошень `page_id=NNN` у Meta-акаунті Moreko (класи Elementor `kraft-title`, `kraft-desc`, `kraft-price-sale`, `kraft-price-old`, `kraft-hero-img`, `kraft-kit-list`).
 
 Чекає на власника:
-- заповнити `TODO` у `content/site.json` (ФОП, РНОКПП, адреси, IBAN, банк, телефон, email, Instagram); телефон `+380 00 555 12 34` демонстраційний;
+- реквізити ФОП, телефон і email заповнені (2026-12-15); бракує юридичної адреси й адреси для повернень (`seller.legalAddress`, `seller.actualAddress` порожні, на сайті рядки приховані). Заглушок `TODO` на сайті не лишати. Еквайра немає: оплата лише при отриманні або на IBAN, онлайн-оплату карткою з текстів прибрано;
 - фото банера: `static/img/hero.jpg` + `"home.image": "/img/hero.jpg"`;
 - офіційні логотипи Visa/Mastercard;
 - Cloudflare Pages: секрети `TELEGRAM_*`, домен; Apps Script у таблиці (вставити `apps-script/publish.gs` з URL Deploy Hook).

@@ -33,4 +33,4 @@
 <p>Ви маєте право знати, які ваші дані ми обробляємо, вимагати їх виправлення або видалення, а також відкликати згоду на обробку. Для цього напишіть на <a href="mailto:{{seller.email}}">{{seller.email}}</a>.</p>
 
 <h2>7. Контакти</h2>
-<p>{{seller.legalName}}, {{seller.legalAddress}}, {{seller.phone}}, {{seller.email}}.</p>
+<p>{{seller.legalName}}{{#if seller.legalAddress}}, {{seller.legalAddress}}{{/if}}, {{seller.phone}}, {{seller.email}}.</p>
