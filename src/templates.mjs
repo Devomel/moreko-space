@@ -176,7 +176,7 @@ ${body}
 <footer class="site-footer">
   <div class="container footer-perks">
     <div>${icon('truck', 32)}<p><strong>Доставка по Україні</strong>${esc(free || 'Новою поштою та Укрпоштою')}</p></div>
-    <div>${icon('cash', 32)}<p><strong>Оплата при отриманні</strong>Або карткою Visa / Mastercard</p></div>
+    <div>${icon('cash', 32)}<p><strong>Оплата при отриманні</strong>Готівкою або карткою у відділенні</p></div>
     <div>${icon('return', 32)}<p><strong>Обмін і повернення</strong>Протягом ${esc(site.returns.days)} днів</p></div>
   </div>
   <div class="container footer-cols">
@@ -440,7 +440,7 @@ export function productPage(site, p, related = []) {
     </div>
     <ul class="perks">
       <li>${icon('truck', 28)}<span><strong>Швидка доставка</strong><a href="/delivery-payment/">відправка за ${esc(site.delivery.processingTime)}</a></span></li>
-      <li>${icon('cash', 28)}<span><strong>Оплата при отриманні</strong><a href="/delivery-payment/">або карткою Visa / Mastercard</a></span></li>
+      <li>${icon('cash', 28)}<span><strong>Оплата при отриманні</strong><a href="/delivery-payment/">готівкою або карткою у відділенні</a></span></li>
       <li>${icon('return', 28)}<span><strong>Обмін і повернення</strong><a href="/returns/">протягом ${esc(site.returns.days)} днів</a></span></li>
       <li>${icon('chat', 28)}<span><strong>Консультація</strong><a href="tel:${esc(site._phoneHref)}">${esc(site.seller.phone)}</a></span></li>
     </ul>
@@ -550,7 +550,7 @@ export function cartPage(site) {
         <label class="agree"><input type="checkbox" name="agree" required> <span>Я ознайомився(-лась) і погоджуюсь з <a href="/offer/" target="_blank">умовами публічної оферти</a> та <a href="/privacy/" target="_blank">політикою конфіденційності</a>.</span></label>
         <p class="form-error" data-form-error hidden></p>
         <button class="btn btn-wide" type="submit">Замовити на <span data-cart-total></span></button>
-        <p class="muted small">Після оформлення ми зв'яжемося з вами для підтвердження. Оплату карткою можна здійснити за посиланням, яке ми надішлемо після підтвердження наявності.</p>
+        <p class="muted small">Після оформлення ми зв'яжемося з вами для підтвердження. Оплата при отриманні у відділенні, передоплата не потрібна.</p>
       </form>
     </div>
     <aside class="cart-summary">
