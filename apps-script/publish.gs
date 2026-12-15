@@ -24,18 +24,22 @@ function onOpen() {
     .addToUi();
 }
 
+// Повідомлення: у таблиці це вікно, а при запуску з редактора Apps Script (там getUi() недоступний) запис у журналі.
+function say_(text) {
+  try { SpreadsheetApp.getUi().alert(text); } catch (e) { Logger.log(text); }
+}
+
 function publishSite() {
   var url = hookUrl_();
-  var ui = SpreadsheetApp.getUi();
   if (!url) {
-    ui.alert('Не задано DEPLOY_HOOK_URL (у коді або у властивостях скрипту).');
+    say_('Не задано DEPLOY_HOOK_URL (у коді або у властивостях скрипту).');
     return;
   }
   var res = UrlFetchApp.fetch(url, { method: 'post', muteHttpExceptions: true });
   if (res.getResponseCode() === 200) {
-    ui.alert('Готово! Сайт оновиться приблизно за 1–2 хвилини.');
+    say_('Готово! Сайт оновиться приблизно за 1–2 хвилини.');
   } else {
-    ui.alert('Помилка ' + res.getResponseCode() + ': ' + res.getContentText().slice(0, 300));
+    say_('Помилка ' + res.getResponseCode() + ': ' + res.getContentText().slice(0, 300));
   }
 }
 
