@@ -7,6 +7,11 @@
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const clampQty = (v) => Math.max(1, Math.min(99, parseInt(v, 10) || 1));
   const PHONE_RE = /^\+?[\d\s()-]{9,20}$/;
+  // Ключ у кошику: «id» або «id|Колір», щоб різні кольори одного товару були окремими рядками
+  const cartKey = (id, color) => (color ? `${id}|${color}` : id);
+  const parseKey = (k) => { const i = k.indexOf('|'); return i < 0 ? { id: k, color: '' } : { id: k.slice(0, i), color: k.slice(i + 1) }; };
+  // Обраний колір на сторінці товару
+  const pickedColor = (id) => document.querySelector(`[data-colors-for="${CSS.escape(id)}"] input:checked`)?.value || '';
 
   function updateCount() {
     const n = Object.values(read()).reduce((a, b) => a + b, 0);
@@ -133,8 +138,7 @@
   }
 
   // Галерея товару
-  document.querySelectorAll('[data-gallery-thumb]').forEach((btn) =>
-    btn.addEventListener('click', () => {
+  function showPhoto(btn) {
       const main = document.querySelector('[data-gallery-main]');
       // Фото в <picture>: міняємо і AVIF-джерело, і WebP srcset, інакше браузер лишить старе
       const source = main.parentElement.querySelector('source[type="image/avif"]');
@@ -144,8 +148,24 @@
       main.closest('a')?.setAttribute('href', btn.dataset.galleryThumb);
       document.querySelectorAll('[data-gallery-thumb]').forEach((b) => b.removeAttribute('aria-current'));
       btn.setAttribute('aria-current', 'true');
+  }
+  const colorsBox = document.querySelector('[data-colors-for]');
+  const setColorName = (v) => { const el = colorsBox?.querySelector('[data-color-name]'); if (el) el.textContent = v; };
+  document.querySelectorAll('[data-gallery-thumb]').forEach((btn) =>
+    btn.addEventListener('click', () => {
+      showPhoto(btn);
+      // Фото певного кольору: перемикаємо й вибір кольору
+      const radio = btn.dataset.color && [...(colorsBox?.querySelectorAll('input') || [])].find((r) => r.value === btn.dataset.color);
+      if (radio && !radio.checked) { radio.checked = true; setColorName(radio.value); }
     }),
   );
+  // Вибір кольору: міняємо підпис і головне фото
+  colorsBox?.addEventListener('change', (e) => {
+    const r = e.target;
+    setColorName(r.value);
+    const thumb = r.dataset.img && document.querySelector(`[data-gallery-thumb][data-index="${r.dataset.img}"]`);
+    if (thumb) showPhoto(thumb);
+  });
 
   // Кнопки − / + біля кількості
   document.addEventListener('click', (e) => {
@@ -162,8 +182,9 @@
       const id = btn.dataset.addToCart;
       const qtyInput = document.querySelector(`[data-qty-for="${CSS.escape(id)}"]`);
       const qty = clampQty(qtyInput?.value);
+      const key = cartKey(id, pickedColor(id) || btn.dataset.color || '');
       const cart = read();
-      cart[id] = Math.min(99, (cart[id] || 0) + qty);
+      cart[key] = Math.min(99, (cart[key] || 0) + qty);
       write(cart);
       if (btn.hasAttribute('data-go-cart')) { location.href = '/cart/'; return; }
       const name = btn.closest('.card')?.querySelector('.card-title')?.textContent.trim() || 'Товар';
@@ -224,29 +245,44 @@
 
     function render() {
       const cart = read();
-      for (const id of Object.keys(cart)) if (!byId[id] || !byId[id].available) delete cart[id];
+      for (const key of Object.keys(cart)) {
+        const { id, color } = parseKey(key);
+        const p = byId[id];
+        const colors = p?.colors || [];
+        if (!p || !p.available || (color && !colors.some((c) => c.name === color))) { delete cart[key]; continue; }
+        // Товар без кольору в кошику (додано до появи кольорів): ставимо основний колір
+        if (!color && colors.length) {
+          const k2 = cartKey(id, colors[0].name);
+          cart[k2] = Math.min(99, (cart[k2] || 0) + cart[key]);
+          delete cart[key];
+        }
+      }
       write(cart);
       const ids = Object.keys(cart);
       root.querySelector('[data-cart-empty]').hidden = ids.length > 0;
       root.querySelector('[data-cart-filled]').hidden = ids.length === 0;
       let total = 0;
       root.querySelector('[data-cart-items]').innerHTML = ids.map((id) => {
-        const p = byId[id];
+        const { id: pid, color } = parseKey(id);
+        const p = byId[pid];
+        const c = color ? p.colors.find((x) => x.name === color) : null;
+        const image = c?.image || p.image;
         const sum = p.price * cart[id];
         total += sum;
         return `<li class="cart-row">
-          <a class="cart-thumb" href="${p.url}">${p.image ? `<img src="${esc(p.image)}" alt="" width="80" height="80">` : ''}</a>
+          <a class="cart-thumb" href="${p.url}">${image ? `<img src="${esc(image)}" alt="" width="80" height="80">` : ''}</a>
           <div class="cart-info">
             <a class="cart-name" href="${p.url}">${esc(p.name)}</a>
+            ${color ? `<span class="small">Колір: ${esc(color)}</span>` : ''}
             <span class="muted small">${fmt(p.price)} за шт.</span>
           </div>
           <div class="stepper">
             <button type="button" data-step="-1" aria-label="Менше">−</button>
-            <input type="number" inputmode="numeric" min="1" max="99" value="${cart[id]}" data-qty="${esc(id)}" aria-label="Кількість: ${esc(p.name)}">
+            <input type="number" inputmode="numeric" min="1" max="99" value="${cart[id]}" data-qty="${esc(id)}" aria-label="Кількість: ${esc(p.name)}${color ? ', ' + esc(color) : ''}">
             <button type="button" data-step="1" aria-label="Більше">+</button>
           </div>
           <strong class="cart-sum">${fmt(sum)}</strong>
-          <button type="button" class="remove" data-remove="${esc(id)}" aria-label="Видалити ${esc(p.name)}">×</button>
+          <button type="button" class="remove" data-remove="${esc(id)}" aria-label="Видалити ${esc(p.name)}${color ? ', ' + esc(color) : ''}">×</button>
         </li>`;
       }).join('');
       root.querySelectorAll('[data-cart-total]').forEach((el) => (el.textContent = fmt(total)));
@@ -278,7 +314,7 @@
       e.preventDefault();
       if (!validate(form)) return;
       const data = Object.fromEntries(new FormData(form));
-      data.items = Object.entries(read()).map(([id, qty]) => ({ id, qty }));
+      data.items = Object.entries(read()).map(([key, qty]) => ({ ...parseKey(key), qty }));
       const json = await submitOrder(form, data);
       if (!json) return;
       localStorage.removeItem(KEY);
@@ -403,7 +439,7 @@
       if (!validate(form)) return;
       const id = form.dataset.quickOrder;
       const qty = clampQty(document.querySelector(`[data-qty-for="${CSS.escape(id)}"]`)?.value);
-      const json = await submitOrder(form, { ...Object.fromEntries(new FormData(form)), quick: true, items: [{ id, qty }] });
+      const json = await submitOrder(form, { ...Object.fromEntries(new FormData(form)), quick: true, items: [{ id, color: pickedColor(id), qty }] });
       if (json) location.href = '/thanks/?n=' + encodeURIComponent(json.orderId);
     }),
   );

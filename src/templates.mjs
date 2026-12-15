@@ -44,6 +44,20 @@ export function picture(src, { alt = '', sizes = '100vw', w, h, attrs = '', imgA
   return `<picture ${attrs}><source type="image/avif" srcset="${srcset(v.avif)}" sizes="${sizes}"><img src="${esc(fallback[0])}" srcset="${srcset(v.webp)}" sizes="${sizes}" alt="${esc(alt)}" width="${w || v.w}" height="${h || v.h}" decoding="async" ${imgAttrs}></picture>`;
 }
 
+// Кольори товару (колонка «кольори»): головний колір перший, у нього своє фото, якщо задано
+export const defaultColor = (p) => (p.colors && p.colors[0]) || null;
+export const colorImage = (p, c) => (c && c.images.length ? p.images[c.images[0]] : null);
+export const mainImage = (p) => colorImage(p, defaultColor(p)) || p.images[0];
+
+function colorPicker(p) {
+  if (!p.colors?.length) return '';
+  const c0 = p.colors[0];
+  return `<fieldset class="colors" data-colors-for="${esc(p.id)}">
+      <legend>Колір: <strong data-color-name>${esc(c0.name)}</strong></legend>
+      <div class="swatches">${p.colors.map((c, i) => `<label class="swatch" title="${esc(c.name)}"><input type="radio" name="color" value="${esc(c.name)}"${i ? '' : ' checked'}${c.images.length ? ` data-img="${c.images[0]}"` : ''}><span class="swatch-dot" style="--c:${esc(c.hex)}"></span><span class="sr-only">${esc(c.name)}</span></label>`).join('')}</div>
+    </fieldset>`;
+}
+
 // Мініатюра для кошика й пошуку (products.json)
 export const thumbUrl = (src) => imageVariants(src)?.thumb || src;
 
@@ -217,7 +231,8 @@ function tags(p) {
 }
 
 export function productCard(p, site, { eager = false, order = 0 } = {}) {
-  const img = p.images[0];
+  const img = mainImage(p);
+  const c0 = defaultColor(p);
   const sale = discount(p);
   return `<article class="card${p.available ? '' : ' is-out'}" data-name="${esc(p.name.toLowerCase())}" data-price="${p.price}" data-discount="${sale}" data-order="${order}">
   <a href="/product/${p.id}/" class="card-img" tabindex="-1" aria-hidden="true">${
@@ -225,12 +240,13 @@ export function productCard(p, site, { eager = false, order = 0 } = {}) {
   }${tags(p)}</a>
   <div class="card-body">
     <h3 class="card-title"><a href="/product/${p.id}/">${esc(p.name)}</a></h3>
+    ${p.colors?.length > 1 ? `<span class="card-colors" role="img" aria-label="Кольори: ${esc(p.colors.map((c) => c.name).join(', '))}">${p.colors.map((c) => `<span style="--c:${esc(c.hex)}"></span>`).join('')}</span>` : ''}
     ${sale ? `<span class="card-save">Економія ${formatPrice(p.oldPrice - p.price, site)}</span>` : '<span class="card-save is-empty"></span>'}
     <div class="card-foot">
       <div class="card-price">${priceHtml(p, site)}</div>
       ${
         p.available
-          ? `<button class="card-buy" type="button" data-add-to-cart="${esc(p.id)}" aria-label="Додати в кошик: ${esc(p.name)}">${ICONS.cart}</button>`
+          ? `<button class="card-buy" type="button" data-add-to-cart="${esc(p.id)}"${c0 ? ` data-color="${esc(c0.name)}"` : ''} aria-label="Додати в кошик: ${esc(p.name)}${c0 ? `, ${esc(c0.name.toLowerCase())}` : ''}">${ICONS.cart}</button>`
           : '<span class="card-out">Немає в наявності</span>'
       }
     </div>
@@ -379,16 +395,21 @@ export function catalogPage(site, products) {
 
 export function productPage(site, p, related = []) {
   const d = discount(p);
+  const main = mainImage(p);
+  const mainIdx = Math.max(0, p.images.indexOf(main));
+  // Мініатюра, що належить кольору: клік по ній перемикає й колір
+  const thumbColor = (i) => (p.colors || []).find((c) => c.images.includes(i));
   const gallery = p.images.length
     ? `<div class="gallery">
-  <a href="${esc(p.images[0])}" target="_blank" rel="noopener" class="gallery-zoom" aria-label="Відкрити фото в повному розмірі">${picture(p.images[0], { alt: p.name, w: 900, h: 900, sizes: '(max-width: 900px) 100vw, 600px', imgAttrs: 'class="gallery-main" fetchpriority="high" data-gallery-main' })}${tags(p)}</a>
+  <a href="${esc(main)}" target="_blank" rel="noopener" class="gallery-zoom" aria-label="Відкрити фото в повному розмірі">${picture(main, { alt: p.name, w: 900, h: 900, sizes: '(max-width: 900px) 100vw, 600px', imgAttrs: 'class="gallery-main" fetchpriority="high" data-gallery-main' })}${tags(p)}</a>
   ${
     p.images.length > 1
       ? `<div class="gallery-thumbs">${p.images
           .map((src, i) => {
             const v = imageVariants(src);
             const data = v ? ` data-avif="${srcset(v.avif)}" data-webp="${srcset(v.webp)}"` : '';
-            return `<button type="button" data-gallery-thumb="${esc(src)}"${data}${i === 0 ? ' aria-current="true"' : ''}>${picture(src, { alt: `${p.name}, фото ${i + 1}`, w: 120, h: 120, sizes: '80px', imgAttrs: 'loading="lazy"' })}</button>`;
+            const tc = thumbColor(i);
+            return `<button type="button" data-gallery-thumb="${esc(src)}" data-index="${i}"${tc ? ` data-color="${esc(tc.name)}"` : ''}${data}${i === mainIdx ? ' aria-current="true"' : ''}>${picture(src, { alt: `${p.name}, фото ${i + 1}`, w: 120, h: 120, sizes: '80px', imgAttrs: 'loading="lazy"' })}</button>`;
           })
           .join('')}</div>`
       : ''
@@ -408,6 +429,7 @@ export function productPage(site, p, related = []) {
       <span class="stock ${p.available ? 'in' : 'out'}">${p.available ? 'В наявності' : 'Немає в наявності'}</span>
       <span class="muted">Код товару: ${esc(p.id)}</span>
     </div>
+    ${colorPicker(p)}
     <div class="price-box">
       <div class="product-price">${priceHtml(p, site)}</div>
       ${d ? `<p class="savings">Ви економите ${formatPrice(p.oldPrice - p.price, site)} (−${d}%)</p>` : ''}

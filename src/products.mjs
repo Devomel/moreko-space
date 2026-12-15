@@ -14,7 +14,26 @@ const ALIASES = {
   sort: ['sort', 'order', 'порядок'],
   hidden: ['hidden', 'приховати'],
   badge: ['badge', 'label', 'мітка', 'стікер'],
+  colors: ['colors', 'color', 'кольори', 'колір'],
 };
+
+// Колір кружечка за назвою кольору («Чорний мармур» → чорний). Можна задати й явно: «Бежевий #e6d6bd: фото».
+const COLOR_HEX = [
+  [/біл|white|молоч/i, '#ffffff'],
+  [/чорн|black|графіт/i, '#1f1f1f'],
+  [/сір|grey|gray|срібл/i, '#9a9a9a'],
+  [/червон|red|бордо/i, '#b8312f'],
+  [/блакит|голуб/i, '#8cc2ea'],
+  [/синій|синя|blue|navy/i, '#2a4f9a'],
+  [/зелен|green|м'ят|мʼят|олив/i, '#5d8a5a'],
+  [/рожев|pink|пудр/i, '#f2a1a1'],
+  [/жовт|yellow|гірчич/i, '#f0c94a'],
+  [/бежев|beige|крем|пісоч/i, '#e6d6bd'],
+  [/коричн|brown|шоколад|дерев/i, '#7a5230'],
+  [/помаранч|orange/i, '#ee8a3c'],
+  [/фіолет|бузк|лаванд|purple/i, '#8e6cc0'],
+];
+const colorHex = (name) => (COLOR_HEX.find(([re]) => re.test(name)) || [])[1] || null;
 
 function pick(row, field) {
   for (const key of ALIASES[field]) if (row[key] !== undefined && row[key] !== '') return row[key];
@@ -103,6 +122,24 @@ export async function loadProducts({ sample, root }) {
     const images = pick(row, 'images').split(/[\n,;|]+/).map((s) => s.trim()).filter(Boolean).map(normalizeImageUrl);
     if (!images.length) warnings.push(`Рядок ${line} «${name}»: немає фото`);
 
+    // Кольори: по одному в рядку, «Назва: фото1, фото2» або просто «Назва».
+    // Фото кольору додаються в галерею (якщо їх там ще немає), колір зберігає їхні номери в p.images.
+    const colors = [];
+    for (const lineRaw of pick(row, 'colors').split(/\n+/)) {
+      const m = lineRaw.trim().match(/^([^:]+?)\s*(#[0-9a-f]{3,6})?\s*(?::\s*(.*))?$/i);
+      if (!m || !m[1].trim()) continue;
+      const cname = m[1].trim().slice(0, 40);
+      if (colors.some((c) => c.name.toLowerCase() === cname.toLowerCase())) continue;
+      const hex = m[2] || colorHex(cname);
+      if (!hex) warnings.push(`Рядок ${line} «${name}»: невідомий колір «${cname}», вкажіть код, наприклад «${cname} #aa8866»`);
+      const imgs = (m[3] || '').split(/[\s,;|]+/).filter((u) => /^(https?:)?\/\//.test(u) || u.startsWith('/')).map(normalizeImageUrl).map((u) => {
+        let k = images.indexOf(u);
+        if (k < 0) { images.push(u); k = images.length - 1; }
+        return k;
+      });
+      colors.push({ name: cname, hex: hex || '#cccccc', images: imgs });
+    }
+
     const availableRaw = pick(row, 'available');
     products.push({
       id,
@@ -114,6 +151,7 @@ export async function loadProducts({ sample, root }) {
       available: availableRaw === '' ? true : !isNo(availableRaw),
       category: pick(row, 'category'),
       badge: pick(row, 'badge'),
+      colors,
       sort: Number(pick(row, 'sort')) || line * 1000,
     });
   });

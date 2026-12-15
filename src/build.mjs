@@ -85,7 +85,7 @@ for (const p of products) {
       t.productJsonLd(site, p),
       t.breadcrumbJsonLd(site, [['Головна', '/'], ...(p.category ? [[p.category, t.categoryUrl(p.category)]] : []), [p.name, `/product/${p.id}/`]]),
     ],
-    ogImage: p.images[0],
+    ogImage: t.mainImage(p),
     ogType: 'product',
   }));
 }
@@ -165,7 +165,13 @@ await writePage('/404.html', t.layout(site, { title: 'Сторінку не зн
 
 // Дані для кошика і для перевірки замовлення на сервері (ціни беруться звідси, а не з браузера)
 await writePage('/products.json', JSON.stringify(
-  products.map(({ id, name, price, images, available }) => ({ id, name, price, image: images[0] ? t.thumbUrl(images[0]) : '', available, url: `/product/${id}/` })),
+  products.map((p) => {
+    const img = t.mainImage(p);
+    return {
+      id: p.id, name: p.name, price: p.price, image: img ? t.thumbUrl(img) : '', available: p.available, url: `/product/${p.id}/`,
+      ...(p.colors.length ? { colors: p.colors.map((c) => ({ name: c.name, ...(t.colorImage(p, c) ? { image: t.thumbUrl(t.colorImage(p, c)) } : {}) })) } : {}),
+    };
+  }),
 ));
 
 // sitemap.xml, robots.txt

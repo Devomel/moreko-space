@@ -34,7 +34,7 @@ moreko.space ── POST /api/order ──► functions/api/order.js ──► T
 | `content/site.json` | Бренд, тексти головної (`home`), реквізити продавця (`seller`), доставка, оплата, повернення, меню. Поля з `TODO` ще не заповнені власником. |
 | `content/pages/*.html` | Інфо-сторінки: about, contacts, delivery-payment, returns, offer, privacy. Перші рядки `<!-- title: … -->` і `<!-- description: … -->`. Змінні `{{seller.phone}}`, `{{list:delivery.methods}}`, умовний блок `{{#if seller.legalAddress}}…{{/if}}` (виводиться, лише коли поле заповнене), а також спеціальні `{{baseUrl}}`, `{{phoneHref}}`, `{{offerDate}}`, `{{freeDeliveryText}}`, `{{socialLinks}}`. Кожен новий `.html` автоматично стає сторінкою `/<ім'я>/`. |
 | `static/styles.css` | Увесь CSS. Тема в `:root` на початку файлу. Липка шапка на десктопі ≈140 px, тому липкі блоки (`.gallery`, `.cart-summary`) мають `top: 160px`; при зміні висоти шапки поправ і їх. |
-| `static/app.js` | Клієнтський JS без бібліотек: кошик у `localStorage` (`cart.v1` = `{id: qty}`), повідомлення «додано в кошик», кнопки −/+, валідація з помилками під полями, відправка замовлення, «Покупка в один клік», закріплена мобільна панель «Купити», мобільне меню, галерея. |
+| `static/app.js` | Клієнтський JS без бібліотек: кошик у `localStorage` (`cart.v1` = `{"id" або "id|Колір": qty}`), вибір кольору (перемикає фото галереї, мініатюра кольору перемикає колір), повідомлення «додано в кошик», кнопки −/+, валідація з помилками під полями, відправка замовлення, «Покупка в один клік», закріплена мобільна панель «Купити», мобільне меню, галерея. |
 | `static/_headers` | Заголовки безпеки й кешу для Cloudflare Pages. |
 | `static/img/` | `favicon.svg`, `visa.svg`, `mastercard.svg` (спрощені, треба замінити на офіційні від еквайра). |
 | `functions/api/order.js` | `POST /api/order`. Пастка для ботів (поле `website`), перевірка полів і телефону, згода з офертою. **Ціни перераховуються з `/products.json` через `env.ASSETS`**, браузеру не довіряємо. Режим `quick: true` вимагає лише ім'я й телефон. Шле HTML-повідомлення в Telegram (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`). |
@@ -47,6 +47,7 @@ moreko.space ── POST /api/order ──► functions/api/order.js ──► T
 `name|назва`* · `price|ціна`* · `description|опис` · `image|фото` (кілька через перенос рядка, кому, `;` або `|`) ·
 `id|артикул|slug|sku` · `old_price|стара ціна` · `available|наявність` (порожньо = так) ·
 `category|категорія` · `badge|мітка` (ХІТ) · `sort|порядок` · `hidden|приховати`.
+`colors|кольори`: по рядку на колір, `Назва [#hex]: фото1, фото2`. Фото кольорів додаються в `p.images`, `p.colors = [{name, hex, images: [індекси в p.images]}]`; перший колір основний (`mainImage()` у картці, og:image, `products.json`). Колір кружечка за назвою (`COLOR_HEX` у `src/products.mjs`). У кошику ключ `id|Колір`, у замовленні `items[].color`, `order.js` перевіряє колір за `products.json`.
 Рядок без ціни пропускається з попередженням. Дублікати `id` отримують суфікс `-2`, `-3`.
 
 ## Згенеровані маршрути

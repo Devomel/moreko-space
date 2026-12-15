@@ -44,8 +44,13 @@ export async function onRequestPost({ request, env }) {
     const p = products[it.id];
     const qty = Math.max(1, Math.min(99, parseInt(it.qty, 10) || 1));
     if (!p || !p.available) return json({ ok: false, error: `Товар більше недоступний: ${clean(it.id, 80)}` }, 409);
+    // Колір має бути з переліку товару; якщо не вказано, менеджер уточнить
+    const colors = (p.colors || []).map((c) => c.name);
+    const color = clean(it.color, 40);
+    if (color && !colors.includes(color)) return json({ ok: false, error: `Колір «${color}» для «${p.name}» недоступний` }, 409);
+    const colorNote = color ? ` (колір: ${html(color)})` : colors.length ? ' (колір не вказано)' : '';
     total += p.price * qty;
-    lines.push(`• ${html(p.name)} × ${qty} = ${p.price * qty} грн`);
+    lines.push(`• ${html(p.name)}${colorNote} × ${qty} = ${p.price * qty} грн`);
   }
 
   const orderId = new Date().toISOString().slice(2, 10).replace(/-/g, '') + '-' + Math.random().toString(36).slice(2, 6).toUpperCase();
