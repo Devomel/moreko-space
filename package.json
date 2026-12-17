@@ -8,5 +8,10 @@
     "build:sample": "node src/build.mjs --sample",
     "dev": "node src/build.mjs --sample && node src/serve.mjs"
   },
-  "engines": { "node": ">=18" }
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "sharp": "^0.34.5"
+  }
 }

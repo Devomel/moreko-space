@@ -26,7 +26,7 @@ export async function onRequestPost({ request, env }) {
     name: clean(body.name, 100),
     phone: clean(body.phone, 20),
     email: clean(body.email, 100),
-    city: quick ? '' : clean(body.city, 100),
+    city: quick ? '' : clean(body.city, 120),
     delivery: quick ? '' : clean(body.delivery, 100),
     address: quick ? '' : clean(body.address, 200),
     payment: quick ? '' : clean(body.payment, 100),
@@ -47,7 +47,12 @@ export async function onRequestPost({ request, env }) {
     const p = products[it.id];
     const qty = Math.max(1, Math.min(99, parseInt(it.qty, 10) || 1));
     if (!p || !p.available) return json({ ok: false, error: `Товар більше недоступний: ${clean(it.id, 80)}` }, 409);
-    lead.items.push({ id: p.id, name: p.name, qty, price: p.price, sum: p.price * qty });
+    // Колір має бути з переліку товару; якщо не вказано, менеджер уточнить
+    const colors = (p.colors || []).map((c) => c.name);
+    const color = clean(it.color, 40);
+    if (color && !colors.includes(color)) return json({ ok: false, error: `Колір «${color}» для «${p.name}» недоступний` }, 409);
+    const colorNote = color ? ` (колір: ${color})` : colors.length ? ' (колір не вказано)' : '';
+    lead.items.push({ id: p.id, name: p.name + colorNote, color, qty, price: p.price, sum: p.price * qty });
     lead.total += p.price * qty;
   }
   lead.orderId = new Date().toISOString().slice(2, 10).replace(/-/g, '') + '-' + Math.random().toString(36).slice(2, 6).toUpperCase();

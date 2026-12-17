@@ -11,4 +11,4 @@
   <li><strong>Покупка в один клік.</strong> Залиште ім'я та телефон на сторінці товару, і ми все оформимо за вас.</li>
 </ul>
 <h2>Продавець</h2>
-<p>{{seller.legalName}}, РНОКПП / ЄДРПОУ {{seller.taxId}}.<br>Адреса: {{seller.legalAddress}}.<br>Телефон: {{seller.phone}}, email: {{seller.email}}.<br>Графік роботи: {{seller.workingHours}}.</p>
+<p>{{seller.legalName}}, РНОКПП / ЄДРПОУ {{seller.taxId}}.{{#if seller.legalAddress}}<br>Адреса: {{seller.legalAddress}}.{{/if}}<br>Телефон: {{seller.phone}}, email: {{seller.email}}.<br>Графік роботи: {{seller.workingHours}}.</p>

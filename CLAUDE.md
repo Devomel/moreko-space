@@ -11,7 +11,7 @@ Pages Function приймає замовлення й передає їх у п�
 
 ```
 Google Sheets (аркуш Products, CSV через gviz або SHEET_CSV_URL)
-   │  npm run build  (src/build.mjs, без npm-залежностей, Node ≥18, на Cloudflare NODE_VERSION=20)
+   │  npm run build  (src/build.mjs, Node ≥18, на Cloudflare NODE_VERSION=20; єдина залежність sharp)
    ▼
 dist/  статичний HTML + products.json + feed.xml + sitemap.xml
    │  Cloudflare Pages (build: npm run build, output: dist)
@@ -31,18 +31,19 @@ moreko.space ── POST /api/order ──► functions/api/order.js ──► A
 | `src/build.mjs` | Точка входу. Читає `content/site.json`, тягне товари, копіює `static/`, скачує фото, пише всі сторінки, `products.json`, `sitemap.xml`, `robots.txt`, `feed.xml`. Виводить попередження (TODO в реквізитах, товари без ціни чи фото). `STRICT=1` робить попередження помилкою. |
 | `src/products.mjs` | Завантаження CSV (`SHEET_ID`+`SHEET_NAME` → gviz URL, або `SHEET_CSV_URL`, або `--sample` → `data/sample-products.csv`). Аліаси колонок (укр/англ), парсинг ціни ("1 299,50"), `slugify` з транслітерацією, нормалізація посилань Google Drive. Сортування: спершу товари в наявності, потім за `sort`. |
 | `src/csv.mjs` | Власний RFC 4180 парсер (лапки, переноси в полях). |
-| `src/images.mjs` | Скачує фото в `dist/img/p/<id>-<n>.<ext>`, кеш у `.cache/img` (sha1 від URL). Якщо скачати не вдалось, лишає зовнішній URL і додає попередження. Локальні шляхи `/…` не чіпає. |
-| `src/templates.mjs` | Уся розмітка: `layout` (head, шапка, підвал), `homePage`, `categoryPage`, `productPage`, `productCard`, `cartPage`, `thankYouPage`, `notFoundPage`, JSON-LD (`productJsonLd`, `breadcrumbJsonLd`, `organizationJsonLd`). Хелпери `esc`, `formatPrice`, `categoryUrl`, `descriptionToHtml`. |
+| `src/images.mjs` | Скачує фото (кеш оригіналів у `.cache/img`, sha1 від URL) і через `sharp` стискає паралельно в AVIF і WebP шириною 200/400/700/1040 + JPEG 1040 (для og:image, фіду, «відкрити повністю»). Файли `dist/img/p/<id>-<n>-<hash8>-<w>.<ext>`, готові варіанти кешуються в `.cache/img/v`. `p.images` після цього містить URL JPEG; варіанти дає `imageVariants(url)`. Без `sharp` копіює оригінал з попередженням. Якщо скачати не вдалось, лишає зовнішній URL. Власні оригінали (`https://moreko-space.pages.dev/img/src/…`, `moreko.space/img/src/…` або `/img/src/…`) читає з `static/img/src/` без мережі; інші локальні шляхи `/…` і `--sample` не чіпає. |
+| `src/templates.mjs` | Уся розмітка: `layout` (head, шапка, підвал), `homePage`, `categoryPage`, `productPage`, `productCard`, `cartPage`, `thankYouPage`, `notFoundPage`, JSON-LD (`productJsonLd`, `breadcrumbJsonLd`, `organizationJsonLd`). Хелпери `esc`, `formatPrice`, `categoryUrl`, `descriptionToHtml`, `picture()` (`<picture>` з AVIF/WebP `srcset` і `sizes`; усі фото товарів виводь тільки через нього), `thumbUrl()` (WebP 200 для кошика). |
 | `src/serve.mjs` | Локальний статичний сервер для `dist/` на :8788 (без `/api/order`). |
 | `content/site.json` | Бренд, тексти головної (`home`), реквізити продавця (`seller`), доставка, оплата, повернення, меню. Поля з `TODO` ще не заповнені власником. |
-| `content/pages/*.html` | Інфо-сторінки: about, contacts, delivery-payment, returns, offer, privacy. Перші рядки `<!-- title: … -->` і `<!-- description: … -->`. Змінні `{{seller.phone}}`, `{{list:delivery.methods}}`, а також спеціальні `{{baseUrl}}`, `{{phoneHref}}`, `{{offerDate}}`, `{{freeDeliveryText}}`, `{{socialLinks}}`. Кожен новий `.html` автоматично стає сторінкою `/<ім'я>/`. |
-| `static/styles.css` | Увесь CSS. Тема в `:root` на початку файлу. В кінці блок «UX-доповнення». |
-| `static/app.js` | Клієнтський JS без бібліотек: кошик у `localStorage` (`cart.v1` = `{id: qty}`), повідомлення «додано в кошик», кнопки −/+, валідація з помилками під полями, відправка замовлення, «Покупка в один клік», закріплена мобільна панель «Купити», мобільне меню, галерея. |
+| `content/pages/*.html` | Інфо-сторінки: about, contacts, delivery-payment, returns, offer, privacy. Перші рядки `<!-- title: … -->` і `<!-- description: … -->`. Змінні `{{seller.phone}}`, `{{list:delivery.methods}}`, умовний блок `{{#if seller.legalAddress}}…{{/if}}` (виводиться, лише коли поле заповнене), а також спеціальні `{{baseUrl}}`, `{{phoneHref}}`, `{{offerDate}}`, `{{freeDeliveryText}}`, `{{socialLinks}}`. Кожен новий `.html` автоматично стає сторінкою `/<ім'я>/`. |
+| `static/styles.css` | Увесь CSS. Тема в `:root` на початку файлу. Липка шапка на десктопі ≈140 px, тому липкі блоки (`.gallery`, `.cart-summary`) мають `top: 160px`; при зміні висоти шапки поправ і їх. |
+| `static/app.js` | Клієнтський JS без бібліотек: кошик у `localStorage` (`cart.v1` = `{"id" або "id|Колір": qty}`), вибір кольору (перемикає фото галереї, мініатюра кольору перемикає колір), повідомлення «додано в кошик», кнопки −/+, валідація з помилками під полями, відправка замовлення, «Покупка в один клік», закріплена мобільна панель «Купити», мобільне меню, галерея. |
 | `static/_headers` | Заголовки безпеки й кешу для Cloudflare Pages. |
 | `static/img/` | `favicon.svg`, `visa.svg`, `mastercard.svg` (спрощені, треба замінити на офіційні від еквайра). |
-| `functions/api/order.js` | `POST /api/order`. Пастка для ботів (поле `website`), перевірка полів і телефону, згода з офертою. **Ціни перераховуються з `/products.json` через `env.ASSETS`**, браузеру не довіряємо. Режим `quick: true` вимагає лише ім'я й телефон. Збирає об'єкт `lead` `{orderId, type, name, phone, email, city, delivery, address, payment, items[{id,name,qty,price,sum}], total, comment}` і шле `{secret, lead}` на `LEADS_WEBHOOK_URL`. Якщо вебхук недоступний або відповів `telegram:false`, надсилає напряму в Telegram (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`) з приміткою. Якщо не вдалося нічого, повертає 502. |
+| `functions/api/order.js` | `POST /api/order`. Пастка для ботів (поле `website`), перевірка полів і телефону, згода з офертою. **Ціни перераховуються з `/products.json` через `env.ASSETS`**, браузеру не довіряємо. Режим `quick: true` вимагає лише ім'я й телефон. Колір (`it.color`) перевіряється за `p.colors` і дописується до назви товару в ліді. Збирає об'єкт `lead` `{orderId, type, name, phone, email, city, delivery, address, payment, items[{id,name,color,qty,price,sum}], total, comment}` і шле `{secret, lead}` на `LEADS_WEBHOOK_URL`. Якщо вебхук недоступний або відповів `telegram:false`, надсилає напряму в Telegram (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`) з приміткою. Якщо не вдалося нічого, повертає 502. |
+| `functions/api/np.js` | `GET /api/np?city=…` (міста, спершу точний збіг і міста) і `GET /api/np?warehouses=<CityRef>&q=…` (відділення й поштомати; запит до НП за найдовшим словом, решта слів і «поштомат/відділення» фільтруються тут, число збігається як окреме число, точний номер першим). Проксі до API Нової пошти, працює без ключа; необов'язковий Secret `NOVA_POSHTA_API_KEY`. Кеш на краю Cloudflare (міста доба, відділення година), версія в ключі кешу `v=2`. У кошику `initNovaPoshta()` в `static/app.js`: автодоповнення міста (зберігає `cityRef`) і відділення для способу «Нова пошта — до відділення або поштомату»; для кур'єра й Укрпошти поле адреси звичайне. |
 | `apps-script/leads.gs` | Скрипт **окремої приватної** таблиці лідів. `doPost` (перевіряє `LEADS_SECRET`, `appendRow`, одразу шле в Telegram, ставить статус ✅/⚠️ у колонці «Telegram»). `handleEdit`: **встановлюваний** onEdit для ручних рядків (надсилає, коли є ім'я й телефон, а статус порожній). `sendPending`: раз на 10 хв повторює ⚠️. Меню «Ліди»: майстер `setup()` (токен через діалог → `getMe` → chat id з `getUpdates` → тригери → тест), тестовий лід, показ секрету. Токен, chat id і секрет зберігаються в Script Properties. |
-| `apps-script/publish.gs` | Меню в таблиці **товарів**, яке викликає Deploy Hook (`DEPLOY_HOOK_URL` у властивостях скрипту). Окремий проєкт, не плутати з `leads.gs`. |
+| `apps-script/publish.gs` | Меню «Сайт» у таблиці **товарів**, яке викликає Deploy Hook (`DEPLOY_HOOK_URL` у коді або властивостях скрипту). Окремий проєкт, не плутати з `leads.gs`. |
 | `data/` | Тестові товари й SVG-заглушки, використовуються тільки з `--sample` (у прод не копіюються). |
 
 ## Колонки таблиці (аліаси в `ALIASES`, `src/products.mjs`)
@@ -50,21 +51,22 @@ moreko.space ── POST /api/order ──► functions/api/order.js ──► A
 `name|назва`* · `price|ціна`* · `description|опис` · `image|фото` (кілька через перенос рядка, кому, `;` або `|`) ·
 `id|артикул|slug|sku` · `old_price|стара ціна` · `available|наявність` (порожньо = так) ·
 `category|категорія` · `badge|мітка` (ХІТ) · `sort|порядок` · `hidden|приховати`.
+`colors|кольори`: по рядку на колір, `Назва [#hex]: фото1, фото2`. Фото кольорів додаються в `p.images`, `p.colors = [{name, hex, images: [індекси в p.images]}]`; перший колір основний (`mainImage()` у картці, og:image, `products.json`). Колір кружечка за назвою (`COLOR_HEX` у `src/products.mjs`). У кошику ключ `id|Колір`, у замовленні `items[].color`, `order.js` перевіряє колір за `products.json`.
 Рядок без ціни пропускається з попередженням. Дублікати `id` отримують суфікс `-2`, `-3`.
 
 ## Згенеровані маршрути
 
-`/` · `/product/<id>/` · `/category/<slugify(назва)>/` · `/about/` `/contacts/` `/delivery-payment/` `/returns/` `/offer/` `/privacy/` ·
+`/` · `/catalog/` · `/product/<id>/` · `/category/<slugify(назва)>/` · `/about/` `/contacts/` `/delivery-payment/` `/returns/` `/offer/` `/privacy/` ·
 `/cart/` `/thanks/` (noindex) · `/404.html` · `/products.json` · `/feed.xml` (Google Merchant, RSS з `g:`) · `/sitemap.xml` · `/robots.txt`.
 
 ## Правила та домовленості
 
-- **Без npm-залежностей.** Збірка повинна працювати на чистому Node. Не додавай фреймворки й бандлери без прохання власника.
-- **Товари не беремо з moreko.space.** Їх завантажить власник у таблицю. Звідти взяті лише стиль і тексти (банер, переваги, слоган, назви категорій).
+- **Мінімум npm-залежностей.** Єдиний виняток: `sharp` для стискання фото (власник попросив максимальну оптимізацію). Не додавай фреймворки й бандлери без прохання власника.
+- **Товари не беремо з moreko.space** (там Horoshop за JS-перевіркою). Товари в таблиці взяті з посадкових сторінок moreko.shop (див. «Стан»), з moreko.space лише стиль і тексти.
 - **Вимоги мерчанта (LiqPay, WayForPay, Mono тощо) не ламати:** на кожній сторінці підвал з реквізитами ФОП, телефоном, email, посиланнями на оферту, політику, доставку й повернення, логотипами Visa/MC. Чекбокс згоди з офертою в обох формах замовлення. Ціни в грн.
 - Увесь вивід з таблиці проходить через `esc()`. JSON-LD екранується `<` → `<`.
 - Нові тексти для власника пиши в `content/site.json` або `content/pages/`, а не хардкодом у шаблонах (виняток: службові підписи UI).
-- Дизайн: шрифт Mulish, логотип Cormorant Garamond (`brand.logoParts`: «mo» #1f0f1d, «R» #f2a1a1, «eko» #0f4f48), бежевий банер з великим радіусом, цифри переваг у темних колах, картки товару по центру з міткою «ХІТ» і знижкою −N%.
+- Дизайн (з 2026-12-10): структура за мотивами великих посудних магазинів, але **без згадок чужих брендів**. Темна верхня смуга, шапка з пошуком (підказки з `products.json`), телефоном і кошиком, смуга навігації `--primary-soft` з кнопкою «Каталог» (випадне меню категорій) і плашкою безкоштовної доставки; на мобільному бургер-меню збоку. Головна: банер + 2 промо-плитки категорій (`home.promos`), панель переваг з іконками (`home.benefits`), картки категорій, стрічки товарів зі стрілками («Найкращі пропозиції» по черзі з категорій + стрічка на кожну категорію), блок «Про нас» (`home.about`), темний CTA з телефоном. Картки з рамкою, мітки −N% і ХІТ, «Економія», кнопка-кошик. `/catalog/` з чипами категорій, сортуванням і пошуком `?q=`. Кольори moReko: `--primary` #0f4f48, `--pink` #f2a1a1, `--text` #1f0f1d, `--beige` #f6f2ec; шрифт Mulish, логотип Cormorant Garamond (`brand.logoParts`). Фото сайту (банер, «Про нас», категорії) у `static/img/src/site/` (взяті з moreko.space), задаються в `content/site.json` (`home.image`, `home.about.image`, `categories.<назва>.image`) і стискаються тим самим конвеєром.
 - UX-стандарти, яких дотримуємось: зони натискання ≥44px, `:focus-visible`, посилання «Перейти до вмісту», підписи для всіх полів, жодного горизонтального скролу на 390px, перше зображення без `loading="lazy"` (`fetchpriority="high"`), решта lazy.
 - Блок «Хіти» показується лише коли товарів >8 (інакше дублює каталог). Банер без `home.image` стає однією колонкою.
 - Коміти без ідентифікаторів моделі. Гілка розробки досі `ccr-ba6156f3-9p7xi5`. `main` у репозиторії порожній: злиття в `main` вирішує власник.
@@ -97,18 +99,25 @@ npx wrangler pages dev dist          # разом з /api/order; у .dev.vars TE
 - Google Drive: посилання `file/d/<ID>/view` перетворюється на `uc?export=download&id=<ID>`. Дуже великі файли Drive віддає сторінкою підтвердження. Якщо фото не скачалось, дивись попередження збірки.
 - Cloudflare Pages Functions підхоплюються з `functions/` у корені репозиторію (не з `dist/`).
 - `/products.json` кешується 60 с (`_headers`). Після публікації ціни в перевірці замовлення оновлюються майже одразу.
-- Версія CSS/JS у посиланнях: `?v=<buildId>`, тому кеш `immutable` безпечний.
+- Версія CSS/JS у посиланнях: `?v=<buildId>`, тому кеш `immutable` безпечний. Фото в `/img/p/` мають хеш вмісту в назві й теж `immutable` (у `_headers` `! Cache-Control` скидає загальне правило `/img/*`).
+- Холодна збірка з фото ~20–60 с (кодування AVIF). Ширини/якість у константах `WIDTHS`, `AVIF`, `WEBP` в `src/images.mjs`.
 - У хмарних сесіях Claude Code мережа може блокувати moreko.space і docs.google.com. Тоді збирай з `--sample`.
 
 ## Стан і що ще не зроблено
 
 Готово: ліди в Google Таблицю й Telegram (з резервним каналом і onEdit для ручних лідів), генератор, усі сторінки для мерчанта, кошик і оформлення, «Покупка в один клік», Telegram, фід Merchant, sitemap, JSON-LD (Product, BreadcrumbList, OnlineStore), UX-аудит (мобільний кошик, доступність, повідомлення, кнопки −/+, знижка, економія, закріплена панель «Купити», схожі товари, прогрес безкоштовної доставки).
 
+Розгорнуто (2026-12-10): Cloudflare Pages, проєкт `moreko-space` (https://moreko-space.pages.dev), підключений до GitHub, production-гілка `ccr-ba6156f3-9p7xi5`, змінні `SHEET_ID`, `SHEET_NAME`, `NODE_VERSION` задані. Таблиця «moreko.space — товари (CMS)» відкрита за посиланням на читання. Deploy Hook «google-sheet» створено; його URL не комітити.
+
+Фото товарів зберігаються в репозиторії: `static/img/src/<id>-<n>.webp` (WebP q90, оригінали з moreko.shop, який знесено), у таблиці на них посилання `https://moreko-space.pages.dev/img/src/…`. Нове фото: покласти файл туди, задеплоїти, вписати посилання в таблицю (або дати посилання Google Drive).
+
+Джерело товарів: сторінки `https://www.moreko.shop/?page_id=NNN`, на які ведуть групи оголошень `page_id=NNN` у Meta-акаунті Moreko (класи Elementor `kraft-title`, `kraft-desc`, `kraft-price-sale`, `kraft-price-old`, `kraft-hero-img`, `kraft-kit-list`).
+
 Чекає на власника:
-- заповнити `TODO` у `content/site.json` (ФОП, РНОКПП, адреси, IBAN, банк, телефон, email, Instagram); телефон `+380 00 555 12 34` демонстраційний;
+- реквізити ФОП, телефон і email заповнені (2026-12-15); бракує юридичної адреси й адреси для повернень (`seller.legalAddress`, `seller.actualAddress` порожні, на сайті рядки приховані). Заглушок `TODO` на сайті не лишати. Еквайра немає: оплата лише при отриманні або на IBAN, онлайн-оплату карткою з текстів прибрано;
 - фото банера: `static/img/hero.jpg` + `"home.image": "/img/hero.jpg"`;
 - офіційні логотипи Visa/Mastercard;
-- Cloudflare Pages: змінні `SHEET_ID`, `LEADS_WEBHOOK_URL`, `LEADS_SECRET`, `TELEGRAM_*`, домен, Deploy Hook; Apps Script `publish.gs` у таблиці товарів;
-- таблиця лідів: створити, вставити `leads.gs`, пройти «Ліди → 1. Налаштувати Telegram», розгорнути вебзастосунок (README, розділ 5).
+- Cloudflare Pages: секрети `LEADS_WEBHOOK_URL`, `LEADS_SECRET`, `TELEGRAM_*` (резерв), домен; Apps Script у таблиці товарів (вставити `apps-script/publish.gs` з URL Deploy Hook);
+- таблиця лідів: створити окрему приватну таблицю, вставити `leads.gs`, пройти «Ліди → 1. Налаштувати Telegram», розгорнути вебзастосунок (README, розділ 5).
 
 Можливі наступні кроки (лише на прохання власника): онлайн-оплата через API еквайра в `functions/api/order.js` (створити рахунок і переадресувати), пошук і фільтри (коли товарів >30–40), відгуки, аналітика (GA4 / Meta Pixel з подіями `AddToCart`, `Purchase`), багатомовність (на moreko.space були Укр/Рус).
