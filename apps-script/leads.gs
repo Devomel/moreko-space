@@ -18,12 +18,28 @@
  * Встановлення: див. README.md, розділ «Ліди в Telegram і Google Таблицю».
  */
 
+// Для окремого (не прив'язаного до таблиці) проєкту вкажіть ID таблиці лідів.
+// У скрипті, створеному через «Розширення → Apps Script» самої таблиці, лишіть порожнім.
+var SPREADSHEET_ID = '';
+// Токен можна вписати тут для одноразового запуску setupFromEditor(); він переноситься у властивості скрипту.
+// НЕ комітьте токен у репозиторій.
+var TELEGRAM_BOT_TOKEN_INIT = '';
+
 var SHEET_NAME = 'Ліди';
 var HEADERS = ['Дата', 'Номер', 'Тип', "Ім'я", 'Телефон', 'Email', 'Місто', 'Доставка', 'Адреса', 'Оплата', 'Товари', 'Сума, грн', 'Коментар', 'Telegram'];
 var COL = {};
 HEADERS.forEach(function (h, i) { COL[h] = i + 1; });
 
 var props = function () { return PropertiesService.getScriptProperties(); };
+
+function ss_() {
+  return (SPREADSHEET_ID ? SpreadsheetApp.openById(SPREADSHEET_ID) : null) || SpreadsheetApp.getActive();
+}
+
+// У таблиці показує вікно, а при запуску з редактора Apps Script пише в журнал виконання.
+function say_(title, text) {
+  try { SpreadsheetApp.getUi().alert(title, text, SpreadsheetApp.getUi().ButtonSet.OK); } catch (e) { Logger.log(title + '\n' + text); }
+}
 
 // ---------- Меню ----------
 
@@ -52,8 +68,21 @@ function setup() {
   if (entered) token = entered;
   if (!token) { ui.alert('Токен не вказано.'); return; }
 
+  configure_(token);
+}
+
+// Налаштування без вікон: запустіть цю функцію в редакторі Apps Script (кнопка «Виконати»).
+// Токен береться з TELEGRAM_BOT_TOKEN_INIT або з уже збережених властивостей.
+function setupFromEditor() {
+  var token = TELEGRAM_BOT_TOKEN_INIT || props().getProperty('TELEGRAM_BOT_TOKEN');
+  if (!token) { say_('Немає токена', 'Впишіть токен у TELEGRAM_BOT_TOKEN_INIT і запустіть ще раз.'); return; }
+  configure_(token);
+}
+
+function configure_(token) {
+  var p = props();
   var me = tg_('getMe', {}, token);
-  if (!me.ok) { ui.alert('Токен не підходить: ' + (me.description || 'помилка Telegram')); return; }
+  if (!me.ok) { say_('Помилка', 'Токен не підходить: ' + (me.description || 'помилка Telegram')); return; }
   p.setProperty('TELEGRAM_BOT_TOKEN', token);
 
   var chatId = p.getProperty('TELEGRAM_CHAT_ID');
@@ -61,9 +90,9 @@ function setup() {
   var found = findChatId_(updates);
   if (found) chatId = found;
   if (!chatId) {
-    ui.alert('Ще один крок',
+    say_('Ще один крок',
       'Відкрийте бота @' + me.result.username + ' у Telegram і натисніть «Start» (або додайте бота в групу менеджерів і напишіть там будь-що).\n' +
-      'Потім знову запустіть «Ліди → 1. Налаштувати Telegram».', ui.ButtonSet.OK);
+      'Потім знову запустіть налаштування.');
     return;
   }
   p.setProperty('TELEGRAM_CHAT_ID', String(chatId));
@@ -74,23 +103,22 @@ function setup() {
   installTriggers_();
 
   var test = tg_('sendMessage', { chat_id: chatId, text: '✅ Бот підключено до таблиці лідів moReko. Сюди приходитимуть нові замовлення.' });
-  ui.alert('Готово',
+  say_('Готово',
     'Бот @' + me.result.username + ' надсилатиме ліди в чат ' + chatId + (test.ok ? ' (тестове повідомлення вже там).' : ' (тестове повідомлення не пройшло: ' + test.description + ').') + '\n\n' +
     'Тригери встановлено: onEdit (ручні ліди) і перевірка ненадісланих раз на 10 хв.\n\n' +
     'Далі: «Розгорнути → Нове розгортання → Вебзастосунок» (від імені: Я, доступ: Усі), а URL вебзастосунку й секрет ' +
-    'нижче вкажіть у Cloudflare Pages як LEADS_WEBHOOK_URL і LEADS_SECRET.\n\nLEADS_SECRET: ' + p.getProperty('LEADS_SECRET'),
-    ui.ButtonSet.OK);
+    'нижче вкажіть у Cloudflare Pages як LEADS_WEBHOOK_URL і LEADS_SECRET.\n\nLEADS_SECRET: ' + p.getProperty('LEADS_SECRET'));
 }
 
 function showSecret() {
-  SpreadsheetApp.getUi().alert('LEADS_SECRET', props().getProperty('LEADS_SECRET') || 'Спершу запустіть «1. Налаштувати Telegram».', SpreadsheetApp.getUi().ButtonSet.OK);
+  say_('LEADS_SECRET', props().getProperty('LEADS_SECRET') || 'Спершу запустіть налаштування.');
 }
 
 function installTriggers_() {
   ScriptApp.getProjectTriggers().forEach(function (t) {
     if (['handleEdit', 'sendPending'].indexOf(t.getHandlerFunction()) !== -1) ScriptApp.deleteTrigger(t);
   });
-  ScriptApp.newTrigger('handleEdit').forSpreadsheet(SpreadsheetApp.getActive()).onEdit().create();
+  ScriptApp.newTrigger('handleEdit').forSpreadsheet(ss_()).onEdit().create();
   ScriptApp.newTrigger('sendPending').timeBased().everyMinutes(10).create();
 }
 
@@ -154,8 +182,7 @@ function sendPending() {
 }
 
 function sendPendingWithAlert() {
-  var n = sendPending();
-  SpreadsheetApp.getUi().alert('Надіслано лідів: ' + n);
+  say_('Ліди', 'Надіслано лідів: ' + sendPending());
 }
 
 function sendTestLead() {
@@ -168,13 +195,13 @@ function sendTestLead() {
     comment: 'Перевірка зв’язку з Telegram',
   }));
   var ok = sendRow_(sheet, sheet.getLastRow(), false);
-  SpreadsheetApp.getUi().alert(ok ? 'Тестовий лід надіслано в Telegram.' : 'Не вдалося надіслати, дивіться колонку «Telegram».');
+  say_('Тестовий лід', ok ? 'Надіслано в Telegram.' : 'Не вдалося надіслати, дивіться колонку «Telegram».');
 }
 
 // ---------- Робота з рядками ----------
 
 function getSheet_() {
-  var ss = SpreadsheetApp.getActive();
+  var ss = ss_();
   var sheet = ss.getSheetByName(SHEET_NAME) || ss.insertSheet(SHEET_NAME, 0);
   if (sheet.getLastRow() === 0 || sheet.getRange(1, 1).getValue() !== HEADERS[0]) {
     sheet.getRange(1, 1, 1, HEADERS.length).setValues([HEADERS]).setFontWeight('bold').setBackground('#ecebe5');
