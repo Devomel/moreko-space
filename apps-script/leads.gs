@@ -24,6 +24,8 @@ var SPREADSHEET_ID = '';
 // Токен можна вписати тут для одноразового запуску setupFromEditor(); він переноситься у властивості скрипту.
 // НЕ комітьте токен у репозиторій.
 var TELEGRAM_BOT_TOKEN_INIT = '';
+// Необов'язково: id групи вручну (наприклад -1001234567890). Якщо порожньо, скрипт сам знайде групу, куди додано бота.
+var TELEGRAM_CHAT_ID_INIT = '';
 
 var SHEET_NAME = 'Ліди';
 var HEADERS = ['Дата', 'Номер', 'Тип', "Ім'я", 'Телефон', 'Email', 'Місто', 'Доставка', 'Адреса', 'Оплата', 'Товари', 'Сума, грн', 'Коментар', 'Telegram'];
@@ -85,16 +87,8 @@ function configure_(token) {
   if (!me.ok) { say_('Помилка', 'Токен не підходить: ' + (me.description || 'помилка Telegram')); return; }
   p.setProperty('TELEGRAM_BOT_TOKEN', token);
 
-  var chatId = p.getProperty('TELEGRAM_CHAT_ID');
-  var updates = tg_('getUpdates', {}, token);
-  var found = findChatId_(updates);
-  if (found) chatId = found;
-  if (!chatId) {
-    say_('Ще один крок',
-      'Відкрийте бота @' + me.result.username + ' у Telegram і натисніть «Start» (або додайте бота в групу менеджерів і напишіть там будь-що).\n' +
-      'Потім знову запустіть налаштування.');
-    return;
-  }
+  var chatId = pickChat_(token, me.result.username);
+  if (!chatId) return;
   p.setProperty('TELEGRAM_CHAT_ID', String(chatId));
 
   if (!p.getProperty('LEADS_SECRET')) p.setProperty('LEADS_SECRET', Utilities.getUuid());
@@ -301,16 +295,70 @@ function tg_(method, payload, token) {
   }
 }
 
-// Останній чат, де писали боту: особистий чат, група чи канал.
-function findChatId_(updates) {
-  if (!updates || !updates.ok) return null;
-  var list = updates.result || [];
+// Вибір чату для лідів: лише ГРУПА (особисті чати з ботом ігноруються).
+// 1) TELEGRAM_CHAT_ID_INIT, якщо задано вручну;
+// 2) групи з getUpdates: одна — береться одразу, кілька — питаємо номер (або беремо останню, якщо вікон немає);
+// 3) раніше збережена група.
+function pickChat_(token, botName) {
+  if (TELEGRAM_CHAT_ID_INIT) return String(TELEGRAM_CHAT_ID_INIT);
+
+  var updates = tg_('getUpdates', { allowed_updates: ['message', 'my_chat_member', 'channel_post'] }, token);
+  var saved = props().getProperty('TELEGRAM_CHAT_ID');
+  if (!updates.ok) {
+    if (saved && Number(saved) < 0) return saved;
+    say_('Не вдалося прочитати чати бота', 'Telegram відповів: ' + (updates.description || 'помилка') +
+      (updates.error_code === 409 ? '\nУ бота встановлено webhook: видаліть його (deleteWebhook) або впишіть id групи в TELEGRAM_CHAT_ID_INIT.' : ''));
+    return null;
+  }
+  var groups = listChats_(updates).filter(function (c) { return c.type === 'group' || c.type === 'supergroup'; });
+
+  if (!groups.length) {
+    if (saved && Number(saved) < 0) return saved;
+    say_('Бот не бачить групу',
+      'Додайте бота @' + botName + ' у групу менеджерів і напишіть у ній команду /start@' + botName + '.\n' +
+      'Звичайні повідомлення бот у групі може не бачити (режим приватності), а команду бачить завжди.\n' +
+      'Telegram зберігає ці події лише 24 години, тож одразу після цього знову запустіть налаштування.\n\n' +
+      'Особистий чат з ботом навмисно не використовується.');
+    return null;
+  }
+  if (groups.length === 1) return String(groups[0].id);
+
+  var list = groups.map(function (g, i) { return (i + 1) + '. ' + g.title + ' (' + g.id + ')'; }).join('\n');
+  try {
+    var ui = SpreadsheetApp.getUi();
+    var ans = ui.prompt('Оберіть групу для лідів', list + '\n\nВведіть номер:', ui.ButtonSet.OK_CANCEL);
+    if (ans.getSelectedButton() !== ui.Button.OK) return null;
+    var n = parseInt(ans.getResponseText(), 10);
+    if (!(n >= 1 && n <= groups.length)) { say_('Помилка', 'Немає групи з номером ' + ans.getResponseText()); return null; }
+    return String(groups[n - 1].id);
+  } catch (e) {
+    // Запуск з редактора: без вікон беремо групу з найсвіжішою подією, список пишемо в журнал
+    Logger.log('Знайдено кілька груп, обрано першу. Щоб обрати іншу, впишіть її id у TELEGRAM_CHAT_ID_INIT:\n' + list);
+    return String(groups[0].id);
+  }
+}
+
+// Унікальні чати з getUpdates, від найсвіжішого. Враховує перетворення групи на супергрупу (migrate_to_chat_id)
+// і пропускає чати, звідки бота видалили.
+function listChats_(updates) {
+  var seen = {}, out = [], gone = {};
+  var list = (updates && updates.result) || [];
   for (var i = list.length - 1; i >= 0; i--) {
     var u = list[i];
     var m = u.message || u.channel_post || u.my_chat_member || u.edited_message;
-    if (m && m.chat && m.chat.id) return m.chat.id;
+    if (!m || !m.chat) continue;
+    var chat = m.chat;
+    if (m.migrate_to_chat_id) {
+      // Група стала супергрупою: старий id більше не працює, беремо новий
+      gone[chat.id] = true;
+      chat = { id: m.migrate_to_chat_id, type: 'supergroup', title: chat.title };
+    }
+    if (u.my_chat_member && ['left', 'kicked'].indexOf(u.my_chat_member.new_chat_member.status) !== -1) { if (!seen[chat.id]) gone[chat.id] = true; continue; }
+    if (seen[chat.id] || gone[chat.id]) continue;
+    seen[chat.id] = true;
+    out.push({ id: chat.id, type: chat.type, title: chat.title || chat.username || chat.first_name || String(chat.id) });
   }
-  return null;
+  return out;
 }
 
 function json_(o) {
