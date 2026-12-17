@@ -4,3 +4,6 @@ dist/
 .dev.vars
 .wrangler/
 .cache/
+
+# Оригінали креативів (джерело для static/img/src/26-203-*.webp)
+крео/

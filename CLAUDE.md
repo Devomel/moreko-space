@@ -109,7 +109,7 @@ npx wrangler pages dev dist          # разом з /api/order; у .dev.vars TE
 
 Розгорнуто (2026-12-10): Cloudflare Pages, проєкт `moreko-space` (https://moreko-space.pages.dev), підключений до GitHub, production-гілка `ccr-ba6156f3-9p7xi5`, змінні `SHEET_ID`, `SHEET_NAME`, `NODE_VERSION` задані. Таблиця «moreko.space — товари (CMS)» відкрита за посиланням на читання. Deploy Hook «google-sheet» створено; його URL не комітити.
 
-Фото товарів зберігаються в репозиторії: `static/img/src/<id>-<n>.webp` (WebP q90, оригінали з moreko.shop, який знесено), у таблиці на них посилання `https://moreko-space.pages.dev/img/src/…`. Нове фото: покласти файл туди, задеплоїти, вписати посилання в таблицю (або дати посилання Google Drive).
+Фото товарів зберігаються в репозиторії, у таблиці на них посилання `https://moreko-space.pages.dev/img/src/…`. Чисті фото за артикулом постачальника: `static/img/src/26-203-NNN-<n>.webp` (WebP q90, до 1600 px; з креативів власника, папка `крео/` у корені, в git не входить), спільні фото кольорів `lunchbox-720-trio-*`, `lunchbox-1000-trio-*`. Банери наборів `static/img/src/<id>-1.webp` (з moreko.shop, який знесено) мають вшиті старі ціни, тому для одиночних товарів їх замінено чистими фото. Артикули кожного товару записані в колонці «джерело» таблиці CMS. Нове фото: покласти файл туди, задеплоїти, вписати посилання в таблицю (або дати посилання Google Drive).
 
 Джерело товарів: сторінки `https://www.moreko.shop/?page_id=NNN`, на які ведуть групи оголошень `page_id=NNN` у Meta-акаунті Moreko (класи Elementor `kraft-title`, `kraft-desc`, `kraft-price-sale`, `kraft-price-old`, `kraft-hero-img`, `kraft-kit-list`).
 
