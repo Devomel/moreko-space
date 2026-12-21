@@ -56,7 +56,8 @@ export async function onRequestPost({ request, env }) {
     lead.total += p.price * qty;
   }
   lead.orderId = new Date().toISOString().slice(2, 10).replace(/-/g, '') + '-' + Math.random().toString(36).slice(2, 6).toUpperCase();
-  lead.type = quick ? 'В один клік' : 'Кошик';
+  // Замовлення з російської версії сайту (/ru/) позначаємо, щоб менеджер говорив з клієнтом російською
+  lead.type = (quick ? 'В один клік' : 'Кошик') + (body.lang === 'ru' ? ' (RU)' : '');
 
   // 1) Таблиця лідів (вона ж пересилає в Telegram)
   if (env.LEADS_WEBHOOK_URL && env.LEADS_SECRET) {
@@ -89,9 +90,9 @@ export async function onRequestPost({ request, env }) {
 
 async function sendTelegram(env, lead, note = '') {
   if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_CHAT_ID) return false;
-  const quick = lead.type === 'В один клік';
+  const quick = lead.type.startsWith('В один клік');
   const text = [
-    `<b>${quick ? '⚡ Покупка в один клік' : '🛒 Нове замовлення'} ${lead.orderId}</b>`,
+    `<b>${quick ? '⚡ Покупка в один клік' : '🛒 Нове замовлення'} ${lead.orderId}</b>${lead.type.endsWith('(RU)') ? ' · RU' : ''}`,
     '',
     ...lead.items.map((i) => `• ${html(i.name)} × ${i.qty} = ${i.sum} грн`),
     `<b>Разом: ${lead.total} грн</b>`,

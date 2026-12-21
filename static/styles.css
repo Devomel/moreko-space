@@ -73,6 +73,14 @@ main:focus { outline: none; }
 .topbar-links { display: flex; gap: 22px; }
 .topbar-links a { color: rgba(255,255,255,.82); text-decoration: none; }
 .topbar-links a:hover, .topbar-links a[aria-current] { color: #fff; }
+.lang-switch { display: flex; gap: 2px; flex-shrink: 0; }
+.lang-switch a { display: inline-flex; align-items: center; justify-content: center; min-width: 36px; min-height: 30px; padding: 0 6px; border-radius: 6px; color: rgba(255,255,255,.72); font-weight: 700; letter-spacing: .03em; text-decoration: none; }
+.lang-switch a:hover { color: #fff; background: rgba(255,255,255,.1); }
+.lang-switch a[aria-current] { color: var(--text); background: #fff; }
+.lang-switch-drawer { margin-top: 20px; }
+.lang-switch-drawer a { min-width: 48px; min-height: 44px; color: var(--text); border: 1px solid var(--line, #e4ded6); }
+.lang-switch-drawer a:hover { background: var(--primary-soft); color: var(--primary); }
+.lang-switch-drawer a[aria-current] { color: #fff; background: var(--primary); border-color: var(--primary); }
 
 /* ---------- Шапка ---------- */
 .site-header { position: sticky; top: 0; z-index: 30; background: var(--bg); }
@@ -137,7 +145,7 @@ main:focus { outline: none; }
 }
 @media (max-width: 860px) {
   .topbar-links { display: none; }
-  .topbar-inner { justify-content: center; min-height: 32px; font-size: 12px; }
+  .topbar-inner { justify-content: space-between; gap: 8px; min-height: 36px; font-size: 12px; }
   .header-inner { gap: 8px; min-height: 64px; }
   .nav-toggle, .search-toggle { display: inline-grid; }
   .nav-toggle { margin-left: -8px; }

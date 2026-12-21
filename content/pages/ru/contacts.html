@@ -1,0 +1,22 @@
+<!-- title: Контакты -->
+<!-- description: Контакты и реквизиты интернет-магазина {{brand.name}}. -->
+<h1>Контакты</h1>
+<div class="info-grid">
+  <div class="info-card">
+    <h2>Связаться с нами</h2>
+    <p>Телефон: <a href="tel:{{phoneHref}}">{{seller.phone}}</a></p>
+    <p>Email: <a href="mailto:{{seller.email}}">{{seller.email}}</a></p>
+    <p>График работы: {{seller.workingHours}}</p>
+    {{socialLinks}}
+  </div>
+  <div class="info-card">
+    <h2>Реквизиты продавца</h2>
+    <p>{{seller.legalName}}</p>
+    <p>РНУКПН / ЕГРПОУ: {{seller.taxId}}</p>
+    {{#if seller.legalAddress}}<p>Юридический адрес: {{seller.legalAddress}}</p>{{/if}}
+    {{#if seller.actualAddress}}<p>Фактический адрес: {{seller.actualAddress}}</p>{{/if}}
+    <p>IBAN: {{seller.iban}}</p>
+    <p>Банк: {{seller.bank}}</p>
+  </div>
+</div>
+<p>Обращения по качеству товара, обмену и возврату принимаются по телефону или электронной почте. Отвечаем в течение одного рабочего дня.</p>

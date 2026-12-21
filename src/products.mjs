@@ -15,6 +15,9 @@ const ALIASES = {
   hidden: ['hidden', 'приховати'],
   badge: ['badge', 'label', 'мітка', 'стікер'],
   colors: ['colors', 'color', 'кольори', 'колір'],
+  // Російська версія сайту (/ru/): якщо порожньо, береться український текст
+  nameRu: ['name_ru', 'name ru', 'назва ru', 'назва_ru', 'назва (ru)'],
+  descriptionRu: ['description_ru', 'description ru', 'опис ru', 'опис_ru', 'опис (ru)'],
 };
 
 // Колір кружечка за назвою кольору («Чорний мармур» → чорний). Можна задати й явно: «Бежевий #e6d6bd: фото».
@@ -147,6 +150,8 @@ export async function loadProducts({ sample, root }) {
       price,
       oldPrice: parsePrice(pick(row, 'oldPrice')),
       description: pick(row, 'description'),
+      nameRu: pick(row, 'nameRu'),
+      descriptionRu: pick(row, 'descriptionRu'),
       images,
       available: availableRaw === '' ? true : !isNo(availableRaw),
       category: pick(row, 'category'),

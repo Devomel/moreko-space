@@ -1,5 +1,26 @@
 (() => {
   const KEY = 'cart.v1';
+  // Мова сторінки: українська в корені, російська під /ru/. Кошик спільний для обох версій.
+  const LANG = document.documentElement.lang === 'ru' ? 'ru' : 'uk';
+  const P = LANG === 'ru' ? '/ru' : '';
+  const RU = {
+    'Кошик': 'Корзина', 'Кошик, товарів: {n}': 'Корзина, товаров: {n}', 'Усі результати ({n})': 'Все результаты ({n})',
+    'Нічого не знайдено': 'Ничего не найдено', 'Результати пошуку «{q}»': 'Результаты поиска «{q}»', 'Знайдено: {n}': 'Найдено: {n}',
+    'Товар': 'Товар', '«{name}» додано в кошик': '«{name}» добавлен в корзину', 'Оформити': 'Оформить',
+    'Вкажіть номер у форматі +380 XX XXX XX XX': 'Укажите номер в формате +380 XX XXX XX XX', 'Потрібна ваша згода': 'Нужно ваше согласие',
+    'Заповніть це поле': 'Заполните это поле', 'Помилка сервера': 'Ошибка сервера',
+    'Не вдалося надіслати замовлення: {e}. Спробуйте ще раз або зателефонуйте нам.': 'Не удалось отправить заказ: {e}. Попробуйте ещё раз или позвоните нам.',
+    'Колір': 'Цвет', 'за шт.': 'за шт.', 'Менше': 'Меньше', 'Більше': 'Больше', 'Кількість': 'Количество', 'Видалити': 'Удалить',
+    'До безкоштовної доставки залишилось': 'До бесплатной доставки осталось', 'Доставка безкоштовна': 'Доставка бесплатная',
+    'Не вдалося завантажити, введіть вручну': 'Не удалось загрузить, введите вручную', 'обл.': 'обл.', 'поштомат': 'почтомат',
+    'Відділення або поштомат*': 'Отделение или почтомат*', 'Адреса доставки (вулиця, будинок, квартира)*': 'Адрес доставки (улица, дом, квартира)*',
+    'Відділення*': 'Отделение*', 'Номер відділення або вулиця': 'Номер отделения или улица', 'Почніть вводити назву': 'Начните вводить название',
+    'Номер замовлення: {n}': 'Номер заказа: {n}',
+  };
+  const T = (s, vars) => {
+    const r = LANG === 'ru' && RU[s] ? RU[s] : s;
+    return vars ? r.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m)) : r;
+  };
   const FREE_FROM = Number(document.body.dataset.freeFrom) || 0;
   const read = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
   const write = (c) => { localStorage.setItem(KEY, JSON.stringify(c)); updateCount(); };
@@ -16,7 +37,7 @@
   function updateCount() {
     const n = Object.values(read()).reduce((a, b) => a + b, 0);
     document.querySelectorAll('[data-cart-count]').forEach((el) => { el.textContent = n; el.hidden = n === 0; });
-    document.querySelectorAll('.cart-link').forEach((a) => a.setAttribute('aria-label', n ? `Кошик, товарів: ${n}` : 'Кошик'));
+    document.querySelectorAll('.cart-link').forEach((a) => a.setAttribute('aria-label', n ? T('Кошик, товарів: {n}', { n }) : T('Кошик')));
   }
 
   // Повідомлення «Додано в кошик» з переходом до оформлення
@@ -66,7 +87,7 @@
 
   // Дані товарів для пошуку й кошика: завантажуються один раз
   let productsPromise;
-  const loadProducts = () => (productsPromise ||= fetch('/products.json').then((r) => r.json()));
+  const loadProducts = () => (productsPromise ||= fetch(P + '/products.json').then((r) => r.json()));
   const norm = (s) => String(s).toLowerCase().replace(/[’'ʼ`"«»“”]/g, '').replace(/ё/g, 'е');
 
   // Пошук у шапці з підказками
@@ -86,8 +107,8 @@
     const found = (await loadProducts()).filter((p) => words.every((w) => norm(p.name).includes(w)));
     results.innerHTML = found.length
       ? found.slice(0, 6).map((p) => `<a href="${p.url}">${p.image ? `<img src="${esc(p.image)}" alt="" width="48" height="48">` : '<span></span>'}<span>${esc(p.name)}</span><b>${fmt(p.price)}</b></a>`).join('') +
-        `<a class="search-all" href="/catalog/?q=${encodeURIComponent(searchInput.value.trim())}">Усі результати (${found.length})</a>`
-      : '<p>Нічого не знайдено</p>';
+        `<a class="search-all" href="${P}/catalog/?q=${encodeURIComponent(searchInput.value.trim())}">${T('Усі результати ({n})', { n: found.length })}</a>`
+      : `<p>${T('Нічого не знайдено')}</p>`;
     results.hidden = false;
   });
   document.addEventListener('click', (e) => { if (searchForm && !searchForm.contains(e.target)) hideResults(); });
@@ -130,9 +151,9 @@
     const words = norm(qParam.trim()).split(/\s+/).filter(Boolean);
     let n = 0;
     [...gridEl.children].forEach((c) => { const ok = words.every((w) => c.dataset.name.includes(w)); c.hidden = !ok; n += ok; });
-    note.textContent = `Результати пошуку «${qParam}»`;
+    note.textContent = T('Результати пошуку «{q}»', { q: qParam });
     note.hidden = false;
-    document.querySelector('[data-count]').textContent = `Знайдено: ${n}`;
+    document.querySelector('[data-count]').textContent = T('Знайдено: {n}', { n });
     document.querySelector('[data-search-empty]').hidden = n > 0;
     if (searchInput) searchInput.value = qParam;
   }
@@ -156,13 +177,13 @@
       showPhoto(btn);
       // Фото певного кольору: перемикаємо й вибір кольору
       const radio = btn.dataset.color && [...(colorsBox?.querySelectorAll('input') || [])].find((r) => r.value === btn.dataset.color);
-      if (radio && !radio.checked) { radio.checked = true; setColorName(radio.value); }
+      if (radio && !radio.checked) { radio.checked = true; setColorName(radio.dataset.label || radio.value); }
     }),
   );
   // Вибір кольору: міняємо підпис і головне фото
   colorsBox?.addEventListener('change', (e) => {
     const r = e.target;
-    setColorName(r.value);
+    setColorName(r.dataset.label || r.value);
     const thumb = r.dataset.img && document.querySelector(`[data-gallery-thumb][data-index="${r.dataset.img}"]`);
     if (thumb) showPhoto(thumb);
   });
@@ -186,9 +207,9 @@
       const cart = read();
       cart[key] = Math.min(99, (cart[key] || 0) + qty);
       write(cart);
-      if (btn.hasAttribute('data-go-cart')) { location.href = '/cart/'; return; }
-      const name = btn.closest('.card')?.querySelector('.card-title')?.textContent.trim() || 'Товар';
-      toast(`<span>«${esc(name)}» додано в кошик</span><a class="btn btn-small" href="/cart/">Оформити</a>`);
+      if (btn.hasAttribute('data-go-cart')) { location.href = P + '/cart/'; return; }
+      const name = btn.closest('.card')?.querySelector('.card-title')?.textContent.trim() || T('Товар');
+      toast(`<span>${esc(T('«{name}» додано в кошик', { name }))}</span><a class="btn btn-small" href="${P}/cart/">${T('Оформити')}</a>`);
       btn.classList.add('added');
       setTimeout(() => btn.classList.remove('added'), 1500);
     }),
@@ -200,13 +221,13 @@
     form.querySelectorAll('input, select, textarea').forEach((el) => {
       if (el.closest('.hp')) return;
       el.classList.add('touched');
-      if (el.type === 'tel' && el.value && !PHONE_RE.test(el.value.trim())) el.setCustomValidity('Вкажіть номер у форматі +380 XX XXX XX XX');
+      if (el.type === 'tel' && el.value && !PHONE_RE.test(el.value.trim())) el.setCustomValidity(T('Вкажіть номер у форматі +380 XX XXX XX XX'));
       else el.setCustomValidity('');
       const holder = el.closest('label') || el.parentElement;
       let msg = holder.querySelector(':scope > .field-error');
       if (!el.validity.valid) {
         if (!msg) { msg = document.createElement('span'); msg.className = 'field-error'; holder.append(msg); }
-        msg.textContent = el.type === 'checkbox' ? 'Потрібна ваша згода' : el.validity.valueMissing ? 'Заповніть це поле' : el.validationMessage;
+        msg.textContent = el.type === 'checkbox' ? T('Потрібна ваша згода') : el.validity.valueMissing ? T('Заповніть це поле') : el.validationMessage;
         first ||= el;
       } else msg?.remove();
     });
@@ -221,12 +242,12 @@
     btn.disabled = true;
     btn.classList.add('loading');
     try {
-      const res = await fetch('/api/order', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) });
+      const res = await fetch('/api/order', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...data, lang: LANG }) });
       const json = await res.json().catch(() => ({}));
-      if (!res.ok || !json.ok) throw new Error(json.error || 'Помилка сервера');
+      if (!res.ok || !json.ok) throw new Error(json.error || T('Помилка сервера'));
       return json;
     } catch (err) {
-      errorEl.textContent = `Не вдалося надіслати замовлення: ${err.message}. Спробуйте ще раз або зателефонуйте нам.`;
+      errorEl.textContent = T('Не вдалося надіслати замовлення: {e}. Спробуйте ще раз або зателефонуйте нам.', { e: err.message });
       errorEl.hidden = false;
       btn.disabled = false;
       btn.classList.remove('loading');
@@ -267,22 +288,23 @@
         const p = byId[pid];
         const c = color ? p.colors.find((x) => x.name === color) : null;
         const image = c?.image || p.image;
+        const cLabel = c?.label || color;
         const sum = p.price * cart[id];
         total += sum;
         return `<li class="cart-row">
           <a class="cart-thumb" href="${p.url}">${image ? `<img src="${esc(image)}" alt="" width="80" height="80">` : ''}</a>
           <div class="cart-info">
             <a class="cart-name" href="${p.url}">${esc(p.name)}</a>
-            ${color ? `<span class="small">Колір: ${esc(color)}</span>` : ''}
-            <span class="muted small">${fmt(p.price)} за шт.</span>
+            ${color ? `<span class="small">${T('Колір')}: ${esc(cLabel)}</span>` : ''}
+            <span class="muted small">${fmt(p.price)} ${T('за шт.')}</span>
           </div>
           <div class="stepper">
-            <button type="button" data-step="-1" aria-label="Менше">−</button>
-            <input type="number" inputmode="numeric" min="1" max="99" value="${cart[id]}" data-qty="${esc(id)}" aria-label="Кількість: ${esc(p.name)}${color ? ', ' + esc(color) : ''}">
-            <button type="button" data-step="1" aria-label="Більше">+</button>
+            <button type="button" data-step="-1" aria-label="${T('Менше')}">−</button>
+            <input type="number" inputmode="numeric" min="1" max="99" value="${cart[id]}" data-qty="${esc(id)}" aria-label="${T('Кількість')}: ${esc(p.name)}${color ? ', ' + esc(cLabel) : ''}">
+            <button type="button" data-step="1" aria-label="${T('Більше')}">+</button>
           </div>
           <strong class="cart-sum">${fmt(sum)}</strong>
-          <button type="button" class="remove" data-remove="${esc(id)}" aria-label="Видалити ${esc(p.name)}${color ? ', ' + esc(color) : ''}">×</button>
+          <button type="button" class="remove" data-remove="${esc(id)}" aria-label="${T('Видалити')} ${esc(p.name)}${color ? ', ' + esc(cLabel) : ''}">×</button>
         </li>`;
       }).join('');
       root.querySelectorAll('[data-cart-total]').forEach((el) => (el.textContent = fmt(total)));
@@ -290,8 +312,8 @@
       if (free && FREE_FROM) {
         const left = FREE_FROM - total;
         free.innerHTML = left > 0
-          ? `До безкоштовної доставки залишилось <strong>${fmt(left)}</strong><span class="bar"><span style="width:${Math.min(100, (total / FREE_FROM) * 100)}%"></span></span>`
-          : '<strong>Доставка безкоштовна</strong> 🎉';
+          ? `${T('До безкоштовної доставки залишилось')} <strong>${fmt(left)}</strong><span class="bar"><span style="width:${Math.min(100, (total / FREE_FROM) * 100)}%"></span></span>`
+          : `<strong>${T('Доставка безкоштовна')}</strong> 🎉`;
       }
     }
 
@@ -318,7 +340,7 @@
       const json = await submitOrder(form, data);
       if (!json) return;
       localStorage.removeItem(KEY);
-      location.href = '/thanks/?n=' + encodeURIComponent(json.orderId);
+      location.href = P + '/thanks/?n=' + encodeURIComponent(json.orderId);
     });
     form.addEventListener('input', (e) => { if (e.target.classList.contains('touched')) validate(form); });
 
@@ -352,11 +374,11 @@
       if (q.length < minLength) return close();
       const my = ++seq;
       let res;
-      try { res = await load(q); } catch { if (my === seq) show('<li class="ac-empty">Не вдалося завантажити, введіть вручну</li>'); items = []; return; }
+      try { res = await load(q); } catch { if (my === seq) show(`<li class="ac-empty">${T('Не вдалося завантажити, введіть вручну')}</li>`); items = []; return; }
       if (my !== seq) return;
       if (res === null) return close();
       items = res;
-      if (!items.length) return show('<li class="ac-empty">Нічого не знайдено</li>');
+      if (!items.length) return show(`<li class="ac-empty">${T('Нічого не знайдено')}</li>`);
       show(items.map((it, i) => `<li role="option" id="${list.id}-${i}" aria-selected="false" data-i="${i}">${render(it)}</li>`).join(''));
       active = -1;
     }
@@ -384,16 +406,16 @@
     const label = form.querySelector('[data-address-label]');
     const hint = form.querySelector('[data-address-hint]');
     if (!delivery || !city || !addr) return;
-    const api = (qs) => fetch('/api/np?' + qs).then((r) => r.json()).then((j) => { if (!j.ok) throw new Error(j.error); return j.items; });
-    const isNP = () => /нова пошта/i.test(delivery.value);
-    const isBranch = () => isNP() && /відділ|поштомат/i.test(delivery.value);
+    const api = (qs) => fetch('/api/np?' + qs + (LANG === 'ru' ? '&lang=ru' : '')).then((r) => r.json()).then((j) => { if (!j.ok) throw new Error(j.error); return j.items; });
+    const isNP = () => /нова пошта|новая почта/i.test(delivery.value);
+    const isBranch = () => isNP() && /відділ|поштомат|отделени|почтомат/i.test(delivery.value);
 
     autocomplete(city, {
       minLength: 2,
       load: (q) => (isNP() ? api('city=' + encodeURIComponent(q)) : Promise.resolve(null)),
-      render: (c) => `<span>${esc(c.name)}</span><small>${esc([c.type, c.area && c.area + ' обл.'].filter(Boolean).join(', '))}</small>`,
+      render: (c) => `<span>${esc(c.name)}</span><small>${esc([c.type, c.area && c.area + ' ' + T('обл.')].filter(Boolean).join(', '))}</small>`,
       pick: (c) => {
-        city.value = c.area && !/^київ$/i.test(c.name) ? `${c.name} (${c.area} обл.)` : c.name;
+        city.value = c.area && !/^ки[їе]в$/i.test(c.name) ? `${c.name} (${c.area} ${T('обл.')})` : c.name;
         cityRef.value = c.ref;
         addr.value = '';
         city.dispatchEvent(new Event('input', { bubbles: true }));
@@ -409,17 +431,17 @@
         if (!cityRef.value) return Promise.resolve([]);
         return api(`warehouses=${cityRef.value}&q=${encodeURIComponent(q)}`);
       },
-      render: (w) => `<span>${esc(w.name)}${w.kind === 'postomat' ? '<span class="ac-kind">поштомат</span>' : ''}</span>`,
+      render: (w) => `<span>${esc(w.name)}${w.kind === 'postomat' ? `<span class="ac-kind">${T('поштомат')}</span>` : ''}</span>`,
       pick: (w) => { addr.value = w.name; addr.dispatchEvent(new Event('input', { bubbles: true })); },
     });
 
     function syncMode() {
       const branch = isBranch();
-      label.textContent = branch ? 'Відділення або поштомат*' : /кур'?єр|адрес/i.test(delivery.value) ? 'Адреса доставки (вулиця, будинок, квартира)*' : 'Відділення*';
-      addr.placeholder = branch ? 'Номер відділення або вулиця' : '';
+      label.textContent = T(branch ? 'Відділення або поштомат*' : /кур'?єр|курьер|адрес/i.test(delivery.value) ? 'Адреса доставки (вулиця, будинок, квартира)*' : 'Відділення*');
+      addr.placeholder = branch ? T('Номер відділення або вулиця') : '';
       hint.hidden = !branch;
       addr.setAttribute('role', branch ? 'combobox' : 'textbox');
-      city.placeholder = isNP() ? 'Почніть вводити назву' : '';
+      city.placeholder = isNP() ? T('Почніть вводити назву') : '';
       wh.close();
     }
     delivery.addEventListener('change', () => { addr.value = ''; syncMode(); });
@@ -440,7 +462,7 @@
       const id = form.dataset.quickOrder;
       const qty = clampQty(document.querySelector(`[data-qty-for="${CSS.escape(id)}"]`)?.value);
       const json = await submitOrder(form, { ...Object.fromEntries(new FormData(form)), quick: true, items: [{ id, color: pickedColor(id), qty }] });
-      if (json) location.href = '/thanks/?n=' + encodeURIComponent(json.orderId);
+      if (json) location.href = P + '/thanks/?n=' + encodeURIComponent(json.orderId);
     }),
   );
 
@@ -458,7 +480,7 @@
 
   const num = document.querySelector('[data-order-number]');
   const n = new URLSearchParams(location.search).get('n');
-  if (num && n) num.textContent = 'Номер замовлення: ' + n;
+  if (num && n) num.textContent = T('Номер замовлення: {n}', { n });
 
   updateCount();
 })();

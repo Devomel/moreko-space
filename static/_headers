@@ -19,3 +19,6 @@
 
 /products.json
   Cache-Control: public, max-age=60
+
+/ru/products.json
+  Cache-Control: public, max-age=60
