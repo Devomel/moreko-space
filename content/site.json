@@ -4,6 +4,9 @@
   "lang": "uk",
   "currency": "UAH",
   "currencyLabel": "грн",
+  "verification": {
+    "google-site-verification": "5rcpRHWlknW8RivPo4SNGHc4rKbxoMnTM0mIgEDjXtw"
+  },
   "brand": {
     "name": "moReko",
     "tagline": "Комфорт у кожній деталі",

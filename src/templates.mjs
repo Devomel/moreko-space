@@ -124,6 +124,7 @@ export function layout(site, { title, description, path, body, jsonLd = [], ogIm
 <link rel="canonical" href="${esc(canonical)}">
 ${noindex ? '<meta name="robots" content="noindex">' : ''}
 <meta name="theme-color" content="#0f4f48">
+${Object.entries(site.verification || {}).filter(([, v]) => v).map(([k, v]) => `<meta name="${esc(k)}" content="${esc(v)}">`).join('\n')}
 <meta property="og:type" content="${ogType}">
 <meta property="og:site_name" content="${esc(site.brand.name)}">
 <meta property="og:title" content="${esc(title || site.brand.name)}">
