@@ -15,6 +15,9 @@ const ALIASES = {
   hidden: ['hidden', 'приховати'],
   badge: ['badge', 'label', 'мітка', 'стікер'],
   colors: ['colors', 'color', 'кольори', 'колір'],
+  // Артикули постачальника: окрема колонка «артикули» або рядок «Артикули: …» у колонці «джерело»
+  articles: ['articles', 'артикули'],
+  source: ['source', 'джерело'],
   // Російська версія сайту (/ru/): якщо порожньо, береться український текст
   nameRu: ['name_ru', 'name ru', 'назва ru', 'назва_ru', 'назва (ru)'],
   descriptionRu: ['description_ru', 'description ru', 'опис ru', 'опис_ru', 'опис (ru)'],
@@ -64,6 +67,12 @@ function parsePrice(v) {
   if (!v) return null;
   const n = Number(String(v).replace(/\s/g, '').replace(',', '.').replace(/[^\d.]/g, ''));
   return Number.isFinite(n) && n > 0 ? n : null;
+}
+
+// Артикули через кому. У товару з кольорами їх порядок відповідає порядку кольорів.
+function parseArticles(row) {
+  const raw = pick(row, 'articles') || (pick(row, 'source').match(/артикул[аи]?\s*:\s*(.+)/i) || [])[1] || '';
+  return [...new Set(raw.split(/[\n,;|]+/).map((s) => s.trim()).filter(Boolean))];
 }
 
 function isNo(v) {
@@ -143,6 +152,13 @@ export async function loadProducts({ sample, root }) {
       colors.push({ name: cname, hex: hex || '#cccccc', images: imgs });
     }
 
+    const articles = parseArticles(row);
+    if (!articles.length) warnings.push(`Рядок ${line} «${name}»: немає артикула`);
+    else if (colors.length) {
+      if (articles.length === colors.length) colors.forEach((c, k) => { c.article = articles[k]; });
+      else warnings.push(`Рядок ${line} «${name}»: артикулів ${articles.length}, а кольорів ${colors.length}, на сайті показано всі артикули`);
+    }
+
     const availableRaw = pick(row, 'available');
     products.push({
       id,
@@ -157,6 +173,7 @@ export async function loadProducts({ sample, root }) {
       category: pick(row, 'category'),
       badge: pick(row, 'badge'),
       colors,
+      articles,
       sort: Number(pick(row, 'sort')) || line * 1000,
     });
   });

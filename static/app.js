@@ -171,22 +171,35 @@
       btn.setAttribute('aria-current', 'true');
   }
   const colorsBox = document.querySelector('[data-colors-for]');
-  const setColorName = (v) => { const el = colorsBox?.querySelector('[data-color-name]'); if (el) el.textContent = v; };
+  // Підпис кольору й артикул вибраного кольору
+  const showColor = (radio) => {
+    const el = colorsBox?.querySelector('[data-color-name]');
+    if (el) el.textContent = radio.dataset.label || radio.value;
+    const art = document.querySelector('[data-article]');
+    if (art && radio.dataset.articleValue) art.textContent = radio.dataset.articleValue;
+  };
   document.querySelectorAll('[data-gallery-thumb]').forEach((btn) =>
     btn.addEventListener('click', () => {
       showPhoto(btn);
       // Фото певного кольору: перемикаємо й вибір кольору
       const radio = btn.dataset.color && [...(colorsBox?.querySelectorAll('input') || [])].find((r) => r.value === btn.dataset.color);
-      if (radio && !radio.checked) { radio.checked = true; setColorName(radio.dataset.label || radio.value); }
+      if (radio && !radio.checked) { radio.checked = true; showColor(radio); }
     }),
   );
   // Вибір кольору: міняємо підпис і головне фото
   colorsBox?.addEventListener('change', (e) => {
     const r = e.target;
-    setColorName(r.dataset.label || r.value);
+    showColor(r);
     const thumb = r.dataset.img && document.querySelector(`[data-gallery-thumb][data-index="${r.dataset.img}"]`);
     if (thumb) showPhoto(thumb);
   });
+  // Посилання з фіду на конкретний колір: /product/<id>/?color=Чорний
+  const wanted = new URLSearchParams(location.search).get('color');
+  const wantedRadio = wanted && [...(colorsBox?.querySelectorAll('input') || [])].find((r) => r.value === wanted);
+  if (wantedRadio && !wantedRadio.checked) {
+    wantedRadio.checked = true;
+    wantedRadio.dispatchEvent(new Event('change', { bubbles: true }));
+  }
 
   // Кнопки − / + біля кількості
   document.addEventListener('click', (e) => {

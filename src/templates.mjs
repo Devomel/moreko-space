@@ -53,12 +53,20 @@ export const colorImage = (p, c) => (c && c.images.length ? p.images[c.images[0]
 export const mainImage = (p) => colorImage(p, defaultColor(p)) || p.images[0];
 const colorLabel = (c) => c.label || c.name;
 
+// Артикул на сторінці товару: для товару з кольорами — артикул вибраного кольору (app.js міняє його
+// разом із кольором), для набору — артикули всіх предметів.
+function articleHtml(p) {
+  if (!p.articles?.length) return `${esc(L('Код товару'))}: ${esc(p.id)}`;
+  const list = p.colors?.[0]?.article ? [p.colors[0].article] : p.articles;
+  return `${esc(list.length > 1 ? L('Артикули') : L('Артикул'))}: <span data-article>${esc(list.join(', '))}</span>`;
+}
+
 function colorPicker(p) {
   if (!p.colors?.length) return '';
   const c0 = p.colors[0];
   return `<fieldset class="colors" data-colors-for="${esc(p.id)}">
       <legend>${esc(L('Колір'))}: <strong data-color-name>${esc(colorLabel(c0))}</strong></legend>
-      <div class="swatches">${p.colors.map((c, i) => `<label class="swatch" title="${esc(colorLabel(c))}"><input type="radio" name="color" value="${esc(c.name)}" data-label="${esc(colorLabel(c))}"${i ? '' : ' checked'}${c.images.length ? ` data-img="${c.images[0]}"` : ''}><span class="swatch-dot" style="--c:${esc(c.hex)}"></span><span class="sr-only">${esc(colorLabel(c))}</span></label>`).join('')}</div>
+      <div class="swatches">${p.colors.map((c, i) => `<label class="swatch" title="${esc(colorLabel(c))}"><input type="radio" name="color" value="${esc(c.name)}" data-label="${esc(colorLabel(c))}"${c.article ? ` data-article-value="${esc(c.article)}"` : ''}${i ? '' : ' checked'}${c.images.length ? ` data-img="${c.images[0]}"` : ''}><span class="swatch-dot" style="--c:${esc(c.hex)}"></span><span class="sr-only">${esc(colorLabel(c))}</span></label>`).join('')}</div>
     </fieldset>`;
 }
 
@@ -455,7 +463,7 @@ export function productPage(site, p, related = []) {
     <h1>${esc(p.name)}</h1>
     <div class="product-meta">
       <span class="stock ${p.available ? 'in' : 'out'}">${esc(p.available ? L('В наявності') : L('Немає в наявності'))}</span>
-      <span class="muted">${esc(L('Код товару'))}: ${esc(p.id)}</span>
+      <span class="muted">${articleHtml(p)}</span>
     </div>
     ${colorPicker(p)}
     <div class="price-box">

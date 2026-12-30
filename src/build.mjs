@@ -236,6 +236,16 @@ for (const lang of LANGS) {
   allUrls.push(...['/', '/catalog/', ...categories.map((c) => c.url), ...products.map((p) => t.productUrl(p)), ...infoPages].map((x) => u(x)));
 
   // Фід товарів для Google Merchant Center / Meta Commerce (RSS 2.0 з простором імен g:): /feed.xml, /ru/feed.xml
+  // Кожен колір — окрема позиція зі спільним g:item_group_id. Перший колір зберігає id товару, решта мають id-<колір>.
+  const feedItems = products.flatMap((p) => (p.colors.length < 2 ? [p] : p.colors.map((c, k) => ({
+    ...p,
+    id: k ? `${p.id}-${slugify(c.name)}` : p.id,
+    groupId: p.id,
+    color: c.label || c.name,
+    name: `${p.name}, ${L('Колір').toLowerCase()} ${(c.label || c.name).toLowerCase()}`,
+    images: c.images.length ? c.images.map((i) => p.images[i]) : p.images,
+    url: `${t.productUrl(p)}${k ? `?color=${encodeURIComponent(c.name)}` : ''}`,
+  }))));
   const abs = (x) => (/^https?:/.test(x) ? x : site.baseUrl + x);
   await writePage(u('/feed.xml'), `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:g="http://base.google.com/ns/1.0">
@@ -243,13 +253,14 @@ for (const lang of LANGS) {
 <title>${t.esc(site.brand.name)}</title>
 <link>${t.esc(abs(u('/')))}</link>
 <description>${t.esc(site.brand.description)}</description>
-${products.map((p) => {
+${feedItems.map((p) => {
   const sale = p.oldPrice && p.oldPrice > p.price;
   return `<item>
   <g:id>${t.esc(p.id)}</g:id>
   <g:title>${t.esc(p.name)}</g:title>
   <g:description>${t.esc(p.description.slice(0, 5000))}</g:description>
-  <g:link>${t.esc(abs(u(t.productUrl(p))))}</g:link>
+  <g:link>${t.esc(abs(u(p.url || t.productUrl(p))))}</g:link>
+  ${p.groupId ? `<g:item_group_id>${t.esc(p.groupId)}</g:item_group_id>\n  <g:color>${t.esc(p.color)}</g:color>` : ''}
   ${p.images[0] ? `<g:image_link>${t.esc(abs(p.images[0]))}</g:image_link>` : ''}
   ${p.images.slice(1, 11).map((i) => `<g:additional_image_link>${t.esc(abs(i))}</g:additional_image_link>`).join('\n  ')}
   <g:availability>${p.available ? 'in_stock' : 'out_of_stock'}</g:availability>
